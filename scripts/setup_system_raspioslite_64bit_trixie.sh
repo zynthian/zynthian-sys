@@ -532,6 +532,8 @@ $ZYNTHIAN_RECIPE_DIR/install_mod-ui.sh
 cd "$ZYNTHIAN_SYS_DIR/scripts"
 ./setup_plugins_rbpi.sh
 
+$ZYNTHIAN_RECIPE_DIR/install_arpeggiator.sh
+
 #------------------------------------------------
 # Install Ableton Link Support
 #------------------------------------------------
