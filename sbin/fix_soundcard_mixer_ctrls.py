@@ -32,7 +32,19 @@ import zynconf
 
 #--------------------------------------------------------------------
 
-soundcard_mixer_0 = os.environ.get('SOUNDCARD_MIXER')
+try:
+	soundcard_mixer_0 = zynconf.load_config(False).get('SOUNDCARD_MIXER')
+except Exception as e:
+	print("Can't read config file => {}".format(e))
+	soundcard_mixer_0 = os.environ.get('SOUNDCARD_MIXER')
+
+# Renamed controls
+renamed_ctrls = {
+	"Digital Left": "Digital_0",
+	"Digital Right": "Digital_1",
+	"Digital_Left": "Digital_0",
+	"Digital_Right": "Digital_1"
+}
 
 if soundcard_mixer_0 is not None:
 	ctrls_0 = soundcard_mixer_0.split(',')
@@ -41,7 +53,9 @@ if soundcard_mixer_0 is not None:
 		ctrls_1 = []
 		for ctrl in ctrls_0:
 			ctrl = ctrl.strip()
-			if ctrl in ("Digital", "Master", "Capture", "DAC", "Speaker", "Mic", "HDMI"):
+			if ctrl in renamed_ctrls:
+				ctrls_1.append(renamed_ctrls[ctrl])
+			elif ctrl in ("Digital", "Master", "Capture", "DAC", "Speaker", "Mic", "HDMI"):
 				ctrls_1.append(ctrl + " 0")
 				ctrls_1.append(ctrl + " 1")
 			elif ctrl in ("ADC", "ADC_0", "ADC_1", "ADC Right", "ADC Left", "ADC_Right", "ADC_Left"):
