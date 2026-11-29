@@ -313,6 +313,16 @@ if apply_patch "20261127.2" all; then
 	fi
 fi
 
+# Debian has priority over the KXStudio PPAs (Ubuntu builds, some with dependencies missing in trixie).
+# Installed KXStudio packages are kept (priority < 1000 => no downgrade).
+if apply_patch "20261129.1" all; then
+	cat > /etc/apt/preferences.d/zynthian-kxstudio <<-EOF
+	Package: *
+	Pin: release o=LP-PPA-kxstudio-debian-*
+	Pin-Priority: 100
+	EOF
+fi
+
 # -----------------------------------------------------------------------------
 # Template Patches
 # -----------------------------------------------------------------------------
