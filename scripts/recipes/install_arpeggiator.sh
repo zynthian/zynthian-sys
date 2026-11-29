@@ -1,17 +1,17 @@
 #!/bin/bash
 
+# MOD Arpeggiator (LV2) => /usr/local/lib/lv2/mod-arpeggiator.lv2
+
 cd $ZYNTHIAN_PLUGINS_SRC_DIR
-if [ -d "arpeggiator_LV2" ]; then
-	rm -rf "arpeggiator_LV2"
-fi
+rm -rf "mod-arpeggiator-lv2" "arpeggiator_LV2"
+
+# Old Bram Giesen arpeggiator (same "Arpeggiator" name, buggy MIDI input) => remove it
+rm -rf "$ZYNTHIAN_PLUGINS_DIR/lv2/bg-arpeggiator.lv2"
 
 git clone https://github.com/mod-audio/mod-arpeggiator-lv2
 cd mod-arpeggiator-lv2
-sed -i 's#^PREFIX  := /usr#PREFIX  := #' Makefile
-sed -i 's#^LIBDIR  := $(PREFIX)/lib#LIBDIR  := #' Makefile
-sed -i "s#^DESTDIR :=#DESTDIR := $ZYNTHIAN_PLUGINS_DIR#" Makefile
 make -j3
 make install
 cd ..
 
-rm -rf "arpeggiator_LV2"
+rm -rf "mod-arpeggiator-lv2"
