@@ -1,6 +1,8 @@
 [Unit]
 Description=Virtual Zynthian (Zynthian UI over KasmVNC, for containers without a display)
 After=jack2.service network.target
+# Restart with jack2: the UI can't recover its jack clients after a jack restart
+Requires=jack2.service
 
 [Service]
 Environment=PATH=/usr/local/bin:/zynthian/zynthian-sys/sbin:/bin:/usr/bin:/sbin:/usr/sbin
