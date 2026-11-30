@@ -349,13 +349,14 @@ class ProgressScreen:
         """Memory, disk & CPU usage: text + horizontal bar for each, across the top"""
         st = self.stats
         st.update()
-        items = []  # (text, bar fraction, bar color)
+        items = []  # (text or [texts, longest first], bar fraction, bar color)
         if st.mem_total:
             frac = st.mem_used / st.mem_total
             items.append((f"RAM {format_bytes(st.mem_used * 1024)} / {format_bytes(st.mem_total * 1024)}",
                           frac, usage_color(frac)))
         if st.disk_total:
-            items.append((f"Disk {format_bytes(st.disk_free)} free",
+            disk_free = f"Disk {format_bytes(st.disk_free)} free"
+            items.append(([f"{disk_free} / {format_bytes(st.disk_total)}", disk_free],
                           1 - st.disk_free / st.disk_total, disk_color(st.disk_free)))
         items.append((f"CPU {st.cpu:.0f}%", st.cpu / 100, usage_color(st.cpu / 100)))
 
@@ -367,6 +368,8 @@ class ProgressScreen:
         for i, (text, frac, color) in enumerate(items):
             x0 = pad + i * col_w
             x1 = x0 + col_w - pad
+            if isinstance(text, list):  # alternatives: the first that fits
+                text = next((t for t in text if draw.textlength(t, font=self.stats_font) <= x1 - x0), text[-1])
             text = self.fit_text(draw, text, self.stats_font, x1 - x0)
             draw.text((x0, ty), text, font=self.stats_font, fill=COLOR_TX)
             frac = max(0.0, min(1.0, frac))
