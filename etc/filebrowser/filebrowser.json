@@ -1,7 +1,7 @@
 {
   "port": 8099,
-  "baseURL": "",
-  "address": "zynthian.lan",
+  "baseURL": "/filebrowser",
+  "address": "127.0.0.1",
   "log": "stdout",
   "database": "./filebrowser.db",
   "branding": {
@@ -12,4 +12,3 @@
   "username": "zynthian",
   "password": "$2a$10$VbSfqhSLwJYHa0LThTr3t.LdkPEN5JbV8i9AoRD2Mt.K5FlXU6smC"
 }
-
