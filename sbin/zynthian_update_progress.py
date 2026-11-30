@@ -92,6 +92,10 @@ COLOR_LEVEL_BAD = (230, 60, 50)
 # Free disk space below these (bytes) is shown amber / red
 DISK_FREE_WARN = 1024 ** 3
 DISK_FREE_BAD = 500 * 1024 ** 2
+# CPU temperature (°C) shown amber / red from these (the Pi throttles from 80°C); bar full scale
+TEMP_WARN = 70
+TEMP_BAD = 80
+TEMP_MAX = 90
 
 # System resources banner refresh period (seconds)
 BANNER_PERIOD = 2
@@ -209,7 +213,7 @@ class ProgressState:
 
 
 # ------------------------------------------------------------------------------
-# System resources: memory, disk & CPU usage
+# System resources: memory, disk, CPU usage & temperature
 # ------------------------------------------------------------------------------
 
 class SystemStats:
@@ -220,6 +224,21 @@ class SystemStats:
         self.cpu = 0.0
         self.mem_total = self.mem_used = 0
         self.disk_total = self.disk_free = 0
+        self.temp_path = self.find_temp_path()
+        self.temp = None  # °C
+
+    @staticmethod
+    def find_temp_path():
+        """CPU temperature sysfs file: the cpu thermal zone, else the first one, else None"""
+        zones = sorted(glob.glob("/sys/class/thermal/thermal_zone*"))
+        for zone in zones:
+            try:
+                with open(os.path.join(zone, "type")) as f:
+                    if "cpu" in f.read().lower():
+                        return os.path.join(zone, "temp")
+            except OSError:
+                pass
+        return os.path.join(zones[0], "temp") if zones else None
 
     def update(self):
         # CPU: busy share of the time since the last call
@@ -253,6 +272,13 @@ class SystemStats:
             self.disk_free = st.f_bavail * st.f_frsize
         except OSError:
             pass
+        # Temperature (millidegrees)
+        if self.temp_path:
+            try:
+                with open(self.temp_path) as f:
+                    self.temp = int(f.read()) / 1000
+            except (OSError, ValueError):
+                self.temp = None
 
 
 def format_bytes(n):
@@ -267,6 +293,15 @@ def usage_color(fraction):
     if fraction >= 0.9:
         return COLOR_LEVEL_BAD
     if fraction >= 0.75:
+        return COLOR_LEVEL_WARN
+    return COLOR_LEVEL_OK
+
+
+def temp_color(temp):
+    """Bar color for CPU temperature (°C): green, amber, red"""
+    if temp >= TEMP_BAD:
+        return COLOR_LEVEL_BAD
+    if temp >= TEMP_WARN:
         return COLOR_LEVEL_WARN
     return COLOR_LEVEL_OK
 
@@ -337,7 +372,7 @@ class ProgressScreen:
         return img
 
     def get_banner(self):
-        """Banner image with memory, disk & CPU usage. Updated every BANNER_PERIOD seconds."""
+        """Banner image with memory, disk, CPU usage & temperature. Updated every BANNER_PERIOD seconds."""
         now = time.monotonic()
         if self.banner is None or now - self.banner_time >= BANNER_PERIOD:
             self.banner_time = now
@@ -346,30 +381,38 @@ class ProgressScreen:
         return self.banner
 
     def draw_banner(self, draw):
-        """Memory, disk & CPU usage: text + horizontal bar for each, across the top"""
+        """Memory, disk, CPU usage & temperature: text + horizontal bar for each, across the top"""
         st = self.stats
         st.update()
-        items = []  # (text or [texts, longest first], bar fraction, bar color)
+        # (texts: alternatives, longest first; sizing text: widest the column should get; bar fraction; bar color)
+        items = []
         if st.mem_total:
             frac = st.mem_used / st.mem_total
-            items.append((f"RAM {format_bytes(st.mem_used * 1024)} / {format_bytes(st.mem_total * 1024)}",
-                          frac, usage_color(frac)))
+            mem_total = format_bytes(st.mem_total * 1024)
+            mem_used = f"RAM {format_bytes(st.mem_used * 1024)}"
+            items.append(([f"{mem_used} / {mem_total}", mem_used],
+                          f"RAM {mem_total} / {mem_total}", frac, usage_color(frac)))
         if st.disk_total:
-            disk_free = f"Disk {format_bytes(st.disk_free)} free"
-            items.append(([f"{disk_free} / {format_bytes(st.disk_total)}", disk_free],
+            disk_free = f"{format_bytes(st.disk_free)} free"
+            disk_total = format_bytes(st.disk_total)
+            items.append(([f"Disk {disk_free} / {disk_total}", f"Disk {disk_free}", disk_free], f"Disk {disk_total} free / {disk_total}",
                           1 - st.disk_free / st.disk_total, disk_color(st.disk_free)))
-        items.append((f"CPU {st.cpu:.0f}%", st.cpu / 100, usage_color(st.cpu / 100)))
+        items.append(([f"CPU {st.cpu:.0f}%"], "CPU 100%", st.cpu / 100, usage_color(st.cpu / 100)))
+        if st.temp is not None:
+            items.append(([f"Temp {st.temp:.0f}°C", f"{st.temp:.0f}°C"], "Temp 100°C",
+                          st.temp / TEMP_MAX, temp_color(st.temp)))
 
         pad = max(4, self.w // 80)
-        col_w = (self.w - pad) // len(items)
+        widths = self.banner_widths([draw.textlength(item[1], font=self.stats_font) for item in items],
+                                    self.w - pad * (len(items) + 1))
         bar_h = max(4, self.h // 80)
         ty = self.h // 90
         by = ty + self.stats_font_size + self.h // 120
-        for i, (text, frac, color) in enumerate(items):
-            x0 = pad + i * col_w
-            x1 = x0 + col_w - pad
-            if isinstance(text, list):  # alternatives: the first that fits
-                text = next((t for t in text if draw.textlength(t, font=self.stats_font) <= x1 - x0), text[-1])
+        x0 = pad
+        for (texts, _, frac, color), width in zip(items, widths):
+            x1 = x0 + width
+            # The first alternative that fits
+            text = next((t for t in texts if draw.textlength(t, font=self.stats_font) <= width), texts[-1])
             text = self.fit_text(draw, text, self.stats_font, x1 - x0)
             draw.text((x0, ty), text, font=self.stats_font, fill=COLOR_TX)
             frac = max(0.0, min(1.0, frac))
@@ -377,6 +420,22 @@ class ProgressScreen:
             xf = x0 + int((x1 - x0) * frac)
             if xf > x0:
                 draw.rectangle((x0, by, xf, by + bar_h), fill=color)
+            x0 = x1 + pad
+
+    @staticmethod
+    def banner_widths(wanted, available):
+        """Column widths: spare room shared in proportion to the wanted widths; short of room, the widest
+        columns are narrowed first, so short items (CPU, temperature) keep their full width."""
+        total = sum(wanted)
+        if total <= available:
+            return [int(w * available / total) for w in wanted]
+        # Cap every column at the width that makes them fit
+        widths = sorted(wanted)
+        for i, w in enumerate(widths):
+            cap = (available - sum(widths[:i])) / (len(widths) - i)
+            if cap <= w:
+                break
+        return [int(min(w, cap)) for w in wanted]
 
     def fit_text(self, draw, text, font, max_width):
         if draw.textlength(text, font=font) <= max_width:
