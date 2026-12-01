@@ -186,35 +186,13 @@ fi
 
 powersave_control.sh off
 
-#------------------------------------------------------------------------------
-# If attached to stable tag-releases, check if already in the last tag
-#------------------------------------------------------------------------------
-
 progress "Updating zynthian-sys"
 
+#------------------------------------------------------------------------------
+# If attached to last stable tag-release, check if already in the last tag
+#------------------------------------------------------------------------------
 if [[ "$ZYNTHIAN_STABLE_TAG" == "last" ]]; then
-  for repo_dir in 'zynthian-ui' 'zynthian-sys' 'zynthian-webconf' 'zynthian-data' 'zyncoder' ; do
-		echo "Checking '$repo_dir' for stable tag-releases ..."
-    pushd /zynthian/$repo_dir > /dev/null
-    # Take last tag
-    #git remote update origin --prune
-    git fetch --tags --all --prune --prune-tags --force
-    readarray -t stags <<<$(sort <<<$(git tag -l $ZYNTHIAN_STABLE_BRANCH-*))
-    last_stag=${stags[-1]}
-    echo -e "\tlast release-tag: $last_stag"
-    # Get current branch
-    branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
-    echo -e "\tcurrent branch: $branch"
-    # Upgrade to last release tag if needed
-    if [[ "$branch" != "$last_stag" ]]; then
-      echo -e "Upgrading '$repo_dir' to tag release '$last_stag' ..."
-      git checkout .
-      git branch -D $last_stag
-      git checkout tags/$last_stag -b $last_stag
-      git branch -D $branch
-    fi
-    popd > /dev/null
-  done
+  set_last_stable_tag.sh
 
 #------------------------------------------------------------------------------
 # Pull from zynthian-sys repository ...
