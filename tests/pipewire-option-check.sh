@@ -27,10 +27,26 @@ printf 'context.modules = [\n    { name = libpipewire-module-rt\n        args = 
 	>"$root/usr/share/pipewire/pipewire.conf"
 ln -s card2 "$root/proc/asound/M2"
 touch "$w/pwjack/libjack.so.0"
-# systemctl and ldconfig record their calls; dpkg-query answers "installed" unless told otherwise
+# pipewire-jack 1.4.2 rebuilt with the fix (scripts/recipes/install_pipewire-jack.sh): its changelog names it
+mkdir -p "$root/usr/share/doc/pipewire-jack"
+printf 'pipewire (1.4.2-1+rpt5+zynthian1) trixie; urgency=medium\n\n  * %s\n' \
+	"pipewire-jack: free port and clear buffers before disconnect (PipeWire #5455, upstream 3aa4cf18f)" |
+	gzip >"$root/usr/share/doc/pipewire-jack/changelog.Debian.gz"
+# systemctl and ldconfig record their calls; dpkg-query answers "installed" unless told otherwise, and pipewire-jack's
+# version ($PW_JACK_VERSION); dpkg compares upstream versions
 printf '#!/bin/sh\necho "systemctl $*" >>"%s/calls"\n' "$w" >"$bin/systemctl"
 printf '#!/bin/sh\necho ldconfig >>"%s/calls"\n' "$w" >"$bin/ldconfig"
-printf '#!/bin/sh\n[ -n "$NOT_INSTALLED" ] && [ "$4" = "$NOT_INSTALLED" ] && exit 1\necho "install ok installed"\n' >"$bin/dpkg-query"
+cat >"$bin/dpkg-query" <<'STUB'
+#!/bin/sh
+case "$3" in
+*Status*) [ -n "$NOT_INSTALLED" ] && [ "$4" = "$NOT_INSTALLED" ] && exit 1; echo "install ok installed" ;;
+*Version*) printf '%s' "${PW_JACK_VERSION:-1.4.2-1+rpt5+zynthian1}" ;;
+esac
+STUB
+cat >"$bin/dpkg" <<'STUB'
+#!/bin/sh
+[ "$1" = --compare-versions ] && [ "$3" = ge ] && [ "$(printf '%s\n%s\n' "$2" "$4" | sort -V | head -1)" = "$4" ]
+STUB
 chmod +x "$bin"/*
 
 run() {
@@ -48,6 +64,22 @@ NOT_INSTALLED=wireplumber run enable >"$w/out" 2>&1
 check "enable refuses without wireplumber, and says so" grep -q "wireplumber is not installed" "$w/out"
 check "a refused enable writes nothing" test "$(tree)" = "$before"
 check "a refused enable calls nothing" test ! -e "$w/calls"
+
+# pipewire-jack's jack_client_close fix (PipeWire #5455): upstream 1.6.10 on, or a build whose changelog names it
+fix() { PATH=$bin:$PATH ZYNTHIAN_PIPEWIRE_ROOT=$1 PW_JACK_VERSION=$2 "$SCRIPT" jack-fix; }
+not() { ! "$@"; }
+check "jack-fix: 1.4.2 rebuilt with the fix (its changelog names it)" fix "$root" 1.4.2-1+rpt5+zynthian1
+check "jack-fix: stock 1.4.2 lacks it" not fix "$w/stock" 1.4.2-1+rpt5
+check "jack-fix: 1.6.9 lacks it" not fix "$w/stock" 1.6.9-1
+check "jack-fix: 1.6.10 has it" fix "$w/stock" 1.6.10-1
+check "jack-fix: 1.6.12 with an epoch has it" fix "$w/stock" 1:1.6.12-1
+mv "$root/usr/share/doc/pipewire-jack/changelog.Debian.gz" "$w/changelog.gz"
+stock=$(tree)
+PW_JACK_VERSION=1.4.2-1+rpt5 run enable >"$w/out" 2>&1
+check "enable refuses a pipewire-jack without the fix, and names the recipe" \
+	grep -q "lacks the jack_client_close fix (PipeWire #5455): run .*/scripts/recipes/install_pipewire-jack.sh" "$w/out"
+check "that refused enable writes nothing" test "$(tree)" = "$stock"
+mv "$w/changelog.gz" "$root/usr/share/doc/pipewire-jack/changelog.Debian.gz"
 
 check "enable" quiet run enable
 check "then the server is pipewire" test "$(run status)" = pipewire

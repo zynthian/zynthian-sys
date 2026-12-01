@@ -8,6 +8,7 @@
 #   zynthian_pipewire.sh disable   back to jack2, exactly as before
 #   zynthian_pipewire.sh config    write PipeWire's configuration from JACKD_OPTIONS
 #   zynthian_pipewire.sh status    jack2 or pipewire
+#   zynthian_pipewire.sh jack-fix  does the installed pipewire-jack carry the jack_client_close fix?
 #
 # JACKD_OPTIONS stays the one audio setting (webconf's audio page edits it): its
 # priority (-P), device (-d hw:CARD), rate (-r), period (-p) and periods (-n)
@@ -16,7 +17,10 @@
 # it unchanged, and JACK clients get pipewire-jack's libjack through
 # ld.so.conf.d. The ports keep their jack2 names (system:playback_N).
 #
-# Needs: pipewire, pipewire-jack and wireplumber (Debian packages).
+# Needs: pipewire, pipewire-jack and wireplumber (Debian packages), pipewire-jack
+# with upstream's jack_client_close fix (PipeWire #5455: since 1.3.81 closing a
+# client frees its ports' memory maps twice; fixed in 1.6.10). An older
+# pipewire-jack is rebuilt with it by scripts/recipes/install_pipewire-jack.sh.
 #
 # Copyright (C) 2026 Pau Aliagas <linuxnow@gmail.com>
 #
@@ -136,14 +140,33 @@ write_config() {
 	[ -n "$card" ] || echo "zynthian_pipewire: no ALSA card '$DEVICE' (JACKD_OPTIONS): PipeWire runs without a device" >&2
 }
 
+# the installed pipewire-jack's version, empty when it is not installed
+jack_version() {
+	dpkg-query -W -f '${Version}' pipewire-jack 2>/dev/null
+}
+
+# 0 when pipewire-jack $1 (jack_version) has the fix: upstream 1.6.10 or later, or a build whose changelog names it
+jack_fix() {
+	local version=$1
+	[ -n "$version" ] || return 1
+	version=${version#*:}
+	dpkg --compare-versions "${version%%-*}" ge 1.6.10 && return 0
+	zcat "$ROOT/usr/share/doc/pipewire-jack/changelog.Debian.gz" 2>/dev/null | grep -q -e 'PipeWire #5455' -e '3aa4cf18f'
+}
+
 enable() {
-	local pkg
+	local pkg version
 	for pkg in pipewire pipewire-jack wireplumber; do
 		if ! dpkg-query -W -f '${Status}' "$pkg" 2>/dev/null | grep -q "ok installed"; then
 			echo "zynthian_pipewire: $pkg is not installed (apt-get install --no-install-recommends pipewire pipewire-jack wireplumber)" >&2
 			return 1
 		fi
 	done
+	version=$(jack_version)
+	if ! jack_fix "$version"; then
+		echo "zynthian_pipewire: pipewire-jack $version lacks the jack_client_close fix (PipeWire #5455): run $ZYNTHIAN_SYS_DIR/scripts/recipes/install_pipewire-jack.sh" >&2
+		return 1
+	fi
 	[ -n "$PW_JACK_DIR" ] && [ -e "$PW_JACK_DIR/libjack.so.0" ] || { echo "zynthian_pipewire: no pipewire-jack libjack (/usr/lib/*/pipewire-0.3/jack)" >&2; return 1; }
 	write_config || return 1
 	mkdir -p "${DROPIN%/*}" "${LDSO%/*}"
@@ -182,8 +205,9 @@ enable) enable ;;
 disable) disable ;;
 config) write_config ;;
 status) if [ -f "$DROPIN" ]; then echo pipewire; else echo jack2; fi ;;
+jack-fix) jack_fix "$(jack_version)" ;;
 *)
-	echo "usage: $0 enable|disable|config|status" >&2
+	echo "usage: $0 enable|disable|config|status|jack-fix" >&2
 	exit 2
 	;;
 esac
