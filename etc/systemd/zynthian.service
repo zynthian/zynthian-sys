@@ -1,6 +1,8 @@
 [Unit]
 Description=Zynthian User Interface
 After=jack2.service
+# Restart with jack2: the UI can't recover its jack clients after a jack restart
+Requires=jack2.service
 
 [Service]
 # Configure a runtime directory for the service

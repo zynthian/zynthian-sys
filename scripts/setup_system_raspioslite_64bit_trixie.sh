@@ -91,6 +91,12 @@ apt-get -y --allow-unauthenticated  install deb-multimedia-keyring
 wget https://launchpad.net/~kxstudio-debian/+archive/kxstudio/+files/kxstudio-repos_11.1.0_all.deb
 sudo dpkg -i kxstudio-repos_11.1.0_all.deb
 rm -f kxstudio-repos_11.1.0_all.deb
+# Debian has priority over the KXStudio PPAs (Ubuntu builds, some with dependencies missing in trixie, e.g. calf-plugins)
+cat > /etc/apt/preferences.d/zynthian-kxstudio <<EOF
+Package: *
+Pin: release o=LP-PPA-kxstudio-debian-*
+Pin-Priority: 100
+EOF
 
 # Zynthian
 #wget -O - https://deb.zynthian.org/deb-zynthian-org.gpg > /etc/apt/trusted.gpg.d/deb-zynthian-org.gpg
@@ -152,7 +158,8 @@ libsdl2-dev libibus-1.0-dev gir1.2-ibus-1.0 libdecor-0-dev libflac-dev libgbm-de
 libmpg123-dev libvorbis-dev libogg-dev libopus-dev libpulse-dev libpulse-mainloop-glib0 libsndio-dev \
 libsystemd-dev libudev-dev libxss-dev libxt-dev libxv-dev libxxf86vm-dev libftgl-dev libical-dev \
 libclthreads-dev libclxclient-dev libwebkit2gtk-4.1-dev libboost-python-dev libboost-thread-dev libsndfile-dev \
-liblilv-dev lilv-utils libsuil-dev liblo-tools nlohmann-json3-dev libmimalloc3 libmimalloc-dev
+liblilv-dev lilv-utils libsuil-dev liblo-tools nlohmann-json3-dev libmimalloc3 libmimalloc-dev \
+ntk-static
  
 # Missed libs from previous OS versions:
 # Removed from bookworm: libavresample4
@@ -168,8 +175,8 @@ apt-get -y install python3 python3-dev python3-pip cython3 python3-cffi python3-
 python3-pil python3-pil.imagetk python3-setuptools python3-pyqt5 python3-numpy python3-evdev python3-usb \
 python3-soundfile python3-psutil python3-pexpect python3-jsonpickle python3-requests python3-mido python3-rtmidi \
 python3-mutagen python3-pam python3-bcrypt python3-liblo python3-lilv python3-alsaaudio python3-levenshtein \
-python3-websocket python3-pyudev python3-py7zr python3-rarfile python3-lgpio pyliblo-utils python3.13-venv \
-python3-rdflib python3-bs4
+python3-websocket python3-pyudev python3-py7zr python3-rarfile pyliblo-utils python3.13-venv python3-rdflib python3-bs4 \
+python3-lgpio
 
 #------------------------------------------------
 # Create Zynthian Directory Tree
@@ -236,7 +243,7 @@ source "$ZYNTHIAN_DIR/venv/bin/activate"
 
 pip3 install --upgrade pip
 pip3 install JACK-Client oyaml adafruit-circuitpython-neopixel-spi hwmon vcgencmd meson ninja \
-pyrubberband mididings sox scipy wavio  abletonparsing tkinterweb ffmpeg \
+pyrubberband mididings sox scipy wavio abletonparsing tkinterweb ffmpeg \
 tornado tornadostreamform websocket-client tornado_xstatic terminado xstatic XStatic_term.js \
 moderngl moderngl_window pyopengltk pyglm glcontext pyglet websocket-server
 
@@ -362,9 +369,6 @@ $ZYNTHIAN_RECIPE_DIR/install_lvtk.sh
 
 # Install LV2 Jalv Plugin Host
 $ZYNTHIAN_RECIPE_DIR/install_lv2_just_jalv.sh
-
-# Install Aubio Library & Tools
-$ZYNTHIAN_RECIPE_DIR/install_aubio.sh
 
 # Install jpmidi (MID player for jack with transport sync)
 #$ZYNTHIAN_RECIPE_DIR/install_jpmidi.sh
@@ -528,11 +532,23 @@ $ZYNTHIAN_RECIPE_DIR/install_mod-ui.sh
 cd "$ZYNTHIAN_SYS_DIR/scripts"
 ./setup_plugins_rbpi.sh
 
+$ZYNTHIAN_RECIPE_DIR/install_arpeggiator.sh
+
 #------------------------------------------------
 # Install Ableton Link Support
 #------------------------------------------------
 $ZYNTHIAN_RECIPE_DIR/install_hylia.sh
 $ZYNTHIAN_RECIPE_DIR/install_pd_extra_abl_link.sh
+
+#------------------------------------------------
+# Install Packages
+#------------------------------------------------
+export ZYNTHIAN_PACKAGES_DIR="$ZYNTHIAN_DIR/zynthian-packages"
+
+sf_packages=("DrawbarOrgan" "Hydrogen Drumkits" "jRhodes3d" "Salamander Drumkit" "Stevie Clavinet" "TR808-fischer" "Zynthian Factory SF2s" "Zynthian Factory SFZs" "Zynthian Salamander Grand")
+for sf_package in "${sf_packages[@]}"; do
+	zynpack_tool.py INSTALL "Soundfonts" "$sf_package"   
+done
 
 #------------------------------------------------
 # Zynthian specific packages (from zynthian repo)

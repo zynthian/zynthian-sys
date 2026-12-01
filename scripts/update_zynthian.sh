@@ -29,7 +29,156 @@
 #------------------------------------------------------------------------------
 
 source "$ZYNTHIAN_SYS_DIR/scripts/zynthian_envars_extended.sh"
+
+UPDATE_UNIT="zynthian-update"
+UPDATE_LOG="/tmp/zynthian_update.log"
+UPDATE_STATE_DIR="/run/zynthian_update"
+
+#------------------------------------------------------------------------------
+# Launcher: run the update detached, in a transient systemd unit, so it
+# survives stopping/restarting the UI or webconf that launched it, and so
+# services can be stopped and restored (ExecStopPost) even if the update fails.
+# The UI and webconf show the progress from the update log. The launcher also
+# prints the log until the update ends (for running it from a terminal).
+#------------------------------------------------------------------------------
+
+function update_unit_running() {
+	local state
+	state=$(systemctl show -p ActiveState --value "$UPDATE_UNIT" 2> /dev/null)
+	[[ "$state" == "active" || "$state" == "activating" || "$state" == "deactivating" || "$state" == "reloading" ]]
+}
+
+function follow_update() {
+	local line tail_pid
+	exec 3< <(tail -n +1 -F "$UPDATE_LOG" 2> /dev/null)
+	tail_pid=$!
+	while true; do
+		if IFS= read -r -t 2 line <&3; then
+			[[ "$line" == "EOUPDATE" ]] && break
+			echo "$line"
+		elif ! update_unit_running; then
+			# Unit finished: print what's left in the log and stop
+			while IFS= read -r -t 1 line <&3; do
+				[[ "$line" == "EOUPDATE" ]] && break
+				echo "$line"
+			done
+			break
+		fi
+	done
+	kill $tail_pid 2> /dev/null
+	exec 3<&-
+	[[ "$(cat "$UPDATE_STATE_DIR/result" 2> /dev/null)" == "0" ]]
+}
+
+if [[ "$ZYNTHIAN_UPDATE_DETACHED" != "1" && -d /run/systemd/system ]] && command -v systemd-run > /dev/null; then
+	if update_unit_running; then
+		echo "An update is already running. Showing its progress..."
+		follow_update
+		exit $?
+	fi
+
+	# Run copies of the scripts: the originals are replaced by "git pull" during the update
+	rm -rf "$UPDATE_STATE_DIR"
+	mkdir -p "$UPDATE_STATE_DIR"
+	cp "$0" "$UPDATE_STATE_DIR/update_zynthian.sh"
+	cp "$ZYNTHIAN_SYS_DIR/scripts/update_zynthian_services.sh" "$UPDATE_STATE_DIR/update_zynthian_services.sh"
+	: > "$UPDATE_LOG"
+	# The UI shows the progress screen while this file exists. Removed by the restore action.
+	date +%s > "$UPDATE_STATE_DIR/start_time"
+	touch "$UPDATE_STATE_DIR/running"
+
+	# Transient units don't inherit the environment. Don't pass the flags that make the
+	# sourced scripts skip their setup: the unit must detect hardware, enter the venv, etc.
+	env_args=()
+	for name in $(compgen -e); do
+		if [[ ( "$name" == ZYNTHIAN_* && "$name" != "ZYNTHIAN_FLAG_MASTER" && "$name" != "ZYNTHIAN_EXTENDED_ENVARS_DEFINED" ) || "$name" == "PATH" || "$name" == "HOME" || "$name" == "LANG" || "$name" == "FRAMEBUFFER" || "$name" == "VIRTUALIZATION" ]]; then
+			env_args+=("--setenv=$name=${!name}")
+		fi
+	done
+
+	echo "Starting update ($UPDATE_UNIT service). Log: $UPDATE_LOG"
+	if systemd-run --unit="$UPDATE_UNIT" --collect --quiet \
+		--property=StandardOutput="append:$UPDATE_LOG" \
+		--property=StandardError="append:$UPDATE_LOG" \
+		--property=ExecStopPost="/bin/bash $UPDATE_STATE_DIR/update_zynthian_services.sh restore" \
+		--property=TimeoutStopSec=900 \
+		"${env_args[@]}" \
+		--setenv=ZYNTHIAN_UPDATE_DETACHED=1 \
+		/bin/bash "$UPDATE_STATE_DIR/update_zynthian.sh" "$@"; then
+		follow_update
+		exit $?
+	fi
+	if update_unit_running; then
+		echo "An update is already running. Showing its progress..."
+		follow_update
+		exit $?
+	fi
+	echo "WARNING: Can't start the update service. Running the update directly..."
+	rm -rf "$UPDATE_STATE_DIR"
+fi
+
 source "$ZYNTHIAN_SYS_DIR/scripts/delayed_action_flags.sh"
+
+mkdir -p "$UPDATE_STATE_DIR" 2> /dev/null
+if [[ "$ZYNTHIAN_UPDATE_DETACHED" == "1" ]]; then
+	SERVICES_SCRIPT="$UPDATE_STATE_DIR/update_zynthian_services.sh"
+else
+	SERVICES_SCRIPT="$ZYNTHIAN_SYS_DIR/scripts/update_zynthian_services.sh"
+	# Running directly: write the log too (the UI and webconf follow it) and,
+	# with no restore action, clean up on exit
+	exec > >(tee "$UPDATE_LOG") 2>&1
+	date +%s > "$UPDATE_STATE_DIR/start_time" 2> /dev/null
+	touch "$UPDATE_STATE_DIR/running" 2> /dev/null
+	trap 'rm -f "$UPDATE_STATE_DIR/running"' EXIT
+fi
+
+UPDATE_STEPS=9
+update_step=0
+update_errors=()
+
+function progress() {
+	update_step=$((update_step + 1))
+	/bin/bash "$SERVICES_SCRIPT" progress "Updating [$update_step/$UPDATE_STEPS] $((100 * (update_step - 1) / UPDATE_STEPS))%: $*"
+}
+
+function run_step() {
+	"$@"
+	local res=$?
+	if [[ $res -ne 0 ]]; then
+		echo "WARNING: '$*' exited with code $res"
+		update_errors+=("$*")
+	fi
+}
+
+#------------------------------------------------------------------------------
+# Check the repositories can be reached before stopping anything
+#------------------------------------------------------------------------------
+
+# Show the progress screen on the display if the UI isn't running (if it is, the UI shows it)
+if [[ "$ZYNTHIAN_UPDATE_DETACHED" == "1" ]]; then
+	/bin/bash "$SERVICES_SCRIPT" display
+fi
+
+progress "Checking for Internet"
+if ! timeout 30 git -C "$ZYNTHIAN_SYS_DIR" ls-remote -q origin HEAD > /dev/null 2>&1; then
+	echo "ERROR: Can't reach the zynthian repositories. Check the Internet connection. Update cancelled."
+	/bin/bash "$SERVICES_SCRIPT" progress "Update cancelled: no Internet"
+	echo "cancelled" > "$UPDATE_STATE_DIR/result" 2> /dev/null
+	exit 1
+fi
+
+#------------------------------------------------------------------------------
+# Free RAM on low-memory devices: stop non-essential services.
+# They are restored by the update unit's ExecStopPost, also on failure.
+#------------------------------------------------------------------------------
+
+progress "Preparing"
+stopped_services=0
+if [[ "$ZYNTHIAN_UPDATE_DETACHED" == "1" ]] && /bin/bash "$SERVICES_SCRIPT" low_mem; then
+	echo "Low memory device: the UI and other services (except webconf) are stopped during the update and restarted after it."
+	/bin/bash "$SERVICES_SCRIPT" stop
+	stopped_services=1
+fi
 
 #------------------------------------------------------------------------------
 # Disable power save to run update at full speed
@@ -37,33 +186,13 @@ source "$ZYNTHIAN_SYS_DIR/scripts/delayed_action_flags.sh"
 
 powersave_control.sh off
 
-#------------------------------------------------------------------------------
-# If attached to stable tag-releases, check if already in the last tag
-#------------------------------------------------------------------------------
+progress "Updating zynthian-sys"
 
+#------------------------------------------------------------------------------
+# If attached to last stable tag-release, check if already in the last tag
+#------------------------------------------------------------------------------
 if [[ "$ZYNTHIAN_STABLE_TAG" == "last" ]]; then
-  for repo_dir in 'zynthian-ui' 'zynthian-sys' 'zynthian-webconf' 'zynthian-data' 'zyncoder' ; do
-		echo "Checking '$repo_dir' for stable tag-releases ..."
-    pushd /zynthian/$repo_dir > /dev/null
-    # Take last tag
-    #git remote update origin --prune
-    git fetch --tags --all --prune --prune-tags --force
-    readarray -t stags <<<$(sort <<<$(git tag -l $ZYNTHIAN_STABLE_BRANCH-*))
-    last_stag=${stags[-1]}
-    echo -e "\tlast release-tag: $last_stag"
-    # Get current branch
-    branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
-    echo -e "\tcurrent branch: $branch"
-    # Upgrade to last release tag if needed
-    if [[ "$branch" != "$last_stag" ]]; then
-      echo -e "Upgrading '$repo_dir' to tag release '$last_stag' ..."
-      git checkout .
-      git branch -D $last_stag
-      git checkout tags/$last_stag -b $last_stag
-      git branch -D $branch
-    fi
-    popd > /dev/null
-  done
+  set_last_stable_tag.sh
 
 #------------------------------------------------------------------------------
 # Pull from zynthian-sys repository ...
@@ -100,19 +229,54 @@ fi
 #------------------------------------------------------------------------------
 
 cd $ZYNTHIAN_SYS_DIR/scripts
-./update_zynthian_sys.sh
-./update_zynthian_recipes.sh
-./update_zynthian_data.sh
-./update_zynthian_sys.sh
-./update_zynthian_code.sh
+progress "System configuration"
+run_step ./update_zynthian_sys.sh
+progress "Software packages"
+run_step ./update_zynthian_recipes.sh
+progress "Data files"
+run_step ./update_zynthian_data.sh
+progress "System configuration"
+run_step ./update_zynthian_sys.sh
+progress "Zynthian software"
+run_step ./update_zynthian_code.sh
 
 # Force restart of UI & webconf services
 set_restart_ui_flag
 set_restart_webconf_flag
 
+if [[ "$stopped_services" == "1" ]]; then
+	# The stopped services (UI included) are started after this script ends, by the
+	# restore action. Webconf (never stopped) is restarted last, by the restore action.
+	clean_restart_ui_flag
+	if [[ -f "$RESTART_WEBCONF_FLAGFILE" ]]; then
+		clean_restart_webconf_flag
+		touch "$UPDATE_STATE_DIR/restart_webconf"
+	fi
+	if [[ -f "$REBOOT_FLAGFILE" ]]; then
+		# Rebooting brings everything back
+		rm -f "$UPDATE_STATE_DIR/stopped_services"
+	fi
+fi
+
+progress "Finishing"
+sync
+
+if [[ ${#update_errors[@]} -gt 0 ]]; then
+	echo "WARNING: Some update steps reported problems: ${update_errors[*]}"
+fi
+if [[ -f "$REBOOT_FLAGFILE" ]]; then
+	# Rebooting stops this unit: record the result first
+	echo "${#update_errors[@]}" > "$UPDATE_STATE_DIR/result" 2> /dev/null
+	/bin/bash "$SERVICES_SCRIPT" progress "Update complete. Rebooting..."
+fi
+
 run_flag_actions
 sync
 
-echo "Update Complete."
+echo "${#update_errors[@]}" > "$UPDATE_STATE_DIR/result" 2> /dev/null
+
+if [[ "$ZYNTHIAN_UPDATE_DETACHED" != "1" ]]; then
+	echo "Update Complete."
+fi
 
 #------------------------------------------------------------------------------
