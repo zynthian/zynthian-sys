@@ -1,0 +1,189 @@
+#!/bin/bash
+#******************************************************************************
+# ZYNTHIAN PROJECT: Zynthian System
+#
+# PipeWire as Zynthian's audio server, opt-in. jack2 stays the default.
+#
+#   zynthian_pipewire.sh enable    run PipeWire in jack2.service's place
+#   zynthian_pipewire.sh disable   back to jack2, exactly as before
+#   zynthian_pipewire.sh config    write PipeWire's configuration from JACKD_OPTIONS
+#   zynthian_pipewire.sh status    jack2 or pipewire
+#
+# JACKD_OPTIONS stays the one audio setting (webconf's audio page edits it): its
+# priority (-P), device (-d hw:CARD), rate (-r), period (-p) and periods (-n)
+# become PipeWire's, rewritten at every start of jack2.service. Every unit that
+# needs jack2.service (zynthian, mod-host, a2jmidid, ...) gets PipeWire through
+# it unchanged, and JACK clients get pipewire-jack's libjack through
+# ld.so.conf.d. The ports keep their jack2 names (system:playback_N).
+#
+# Needs: pipewire, pipewire-jack and wireplumber (Debian packages).
+#
+# Copyright (C) 2026 Pau Aliagas <linuxnow@gmail.com>
+#
+#******************************************************************************
+#
+# This program is free software; you can redistribute it and/or
+# modify it under the terms of the GNU General Public License as
+# published by the Free Software Foundation; either version 2 of
+# the License, or any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# For a full copy of the GNU General Public License see the LICENSE.txt file.
+#
+#******************************************************************************
+
+# ROOT is "" on a Zynthian; the checks point it at a scratch tree
+ROOT=${ZYNTHIAN_PIPEWIRE_ROOT:-}
+SYSTEMCTL=${SYSTEMCTL:-systemctl}
+LDCONFIG=${LDCONFIG:-ldconfig}
+ZYNTHIAN_SYS_DIR=${ZYNTHIAN_SYS_DIR:-/zynthian/zynthian-sys}
+ZYNTHIAN_CONFIG_DIR=${ZYNTHIAN_CONFIG_DIR:-/zynthian/config}
+
+PW_JACK_DIR=${PW_JACK_DIR:-$(ls -d /usr/lib/*/pipewire-0.3/jack 2>/dev/null | head -1)}
+DROPIN=$ROOT/etc/systemd/system/jack2.service.d/zynthian-pipewire.conf
+# sorted before the architecture's own file (aarch64-linux-gnu.conf), so pipewire-jack's libjack is found first
+LDSO=$ROOT/etc/ld.so.conf.d/00-zynthian-pipewire-jack.conf
+PW_CONF=$ROOT/etc/pipewire/zynthian.conf
+PW_CONF_D=$ROOT/etc/pipewire/zynthian.conf.d/10-zynthian.conf
+JACK_CONF_D=$ROOT/etc/pipewire/jack.conf.d/10-zynthian.conf
+WP_CONF_D=$ROOT/etc/wireplumber/wireplumber.conf.d/10-zynthian.conf
+# a login's own PipeWire would take the card from Zynthian's
+USER_UNITS="pipewire.socket pipewire.service wireplumber.service pipewire-pulse.socket pipewire-pulse.service"
+
+# JACKD_OPTIONS -> PRIO DEVICE RATE PERIOD NPERIODS (jackd's defaults where not given)
+parse_jackd_options() {
+	PRIO=70 DEVICE="" RATE=48000 PERIOD=256 NPERIODS=2
+	local driver="" opt
+	set -- $JACKD_OPTIONS
+	while [ $# -gt 0 ]; do
+		opt=$1
+		shift
+		case "$opt" in
+		-P) PRIO=$1; shift ;;
+		-d)
+			if [ -z "$driver" ]; then driver=$1; else DEVICE=${1#hw:}; DEVICE=${DEVICE%%,*}; fi
+			shift ;;
+		-r) RATE=$1; shift ;;
+		-p) PERIOD=$1; shift ;;
+		-n) NPERIODS=$1; shift ;;
+		esac
+	done
+	[ "$driver" = dummy ] && DEVICE=Dummy
+}
+
+# the ALSA card index of a card id ("sndrpihifiberry", "M2") or index
+card_index() {
+	local link
+	link=$(readlink -f "$ROOT/proc/asound/$1" 2>/dev/null)
+	case "$link" in
+	*/card[0-9]*) echo "${link##*/card}" ;;
+	*) [[ "$1" =~ ^[0-9]+$ ]] && echo "$1" ;;
+	esac
+}
+
+write_config() {
+	if [ -z "$JACKD_OPTIONS" ] && [ -f "$ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh" ]; then
+		# shellcheck source=/dev/null
+		source "$ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh"
+	fi
+	parse_jackd_options
+	local card
+	card=$(card_index "$DEVICE")
+	mkdir -p "${PW_CONF%/*}" "${PW_CONF_D%/*}" "${JACK_CONF_D%/*}" "${WP_CONF_D%/*}"
+	# PipeWire's own configuration, at jackd's real-time priority
+	sed -e "s/rt\.prio *= *[0-9]*/rt.prio = $PRIO/" "$ROOT/usr/share/pipewire/pipewire.conf" >"$PW_CONF"
+	cat >"$PW_CONF_D" <<-EOF
+		# Written by zynthian_pipewire.sh from JACKD_OPTIONS ($JACKD_OPTIONS)
+		context.properties = {
+		    default.clock.rate = $RATE
+		    default.clock.allowed-rates = [ $RATE ]
+		    default.clock.force-rate = $RATE
+		    default.clock.quantum = $PERIOD
+		    default.clock.min-quantum = $PERIOD
+		    default.clock.max-quantum = $PERIOD
+		    default.clock.force-quantum = $PERIOD
+		}
+		context.exec = [
+		    { path = "/usr/bin/wireplumber" }
+		]
+	EOF
+	# JACK clients see the device as system:capture_N / system:playback_N, the names zynautoconnect wires
+	cat >"$JACK_CONF_D" <<-EOF
+		# Written by zynthian_pipewire.sh
+		jack.properties = {
+		    jack.default-as-system = true
+		}
+	EOF
+	# only jackd's device, all channels (pro-audio), jackd's period and periods, never suspended
+	cat >"$WP_CONF_D" <<-EOF
+		# Written by zynthian_pipewire.sh from JACKD_OPTIONS ($JACKD_OPTIONS)
+		monitor.alsa.rules = [
+		  { matches = [ { device.name = "~alsa_card.*" } ] actions = { update-props = { device.disabled = true } } }
+		  { matches = [ { api.alsa.card = "${card:-none}" } ]
+		    actions = { update-props = { device.disabled = false, device.profile = "pro-audio" } } }
+		  { matches = [ { node.name = "~alsa_.*" } ]
+		    actions = { update-props = { api.alsa.period-size = $PERIOD, api.alsa.period-num = $NPERIODS,
+		                                 session.suspend-timeout-seconds = 0, node.pause-on-idle = false } } }
+		]
+		monitor.alsa.properties = { alsa.reserve = false }
+		monitor.bluez.enabled = false
+		wireplumber.profiles = { main = { monitor.libcamera = disabled, monitor.v4l2 = disabled } }
+	EOF
+	[ -n "$card" ] || echo "zynthian_pipewire: no ALSA card '$DEVICE' (JACKD_OPTIONS): PipeWire runs without a device" >&2
+}
+
+enable() {
+	local pkg
+	for pkg in pipewire pipewire-jack wireplumber; do
+		if ! dpkg-query -W -f '${Status}' "$pkg" 2>/dev/null | grep -q "ok installed"; then
+			echo "zynthian_pipewire: $pkg is not installed (apt-get install --no-install-recommends pipewire pipewire-jack wireplumber)" >&2
+			return 1
+		fi
+	done
+	[ -n "$PW_JACK_DIR" ] && [ -e "$PW_JACK_DIR/libjack.so.0" ] || { echo "zynthian_pipewire: no pipewire-jack libjack (/usr/lib/*/pipewire-0.3/jack)" >&2; return 1; }
+	write_config || return 1
+	mkdir -p "${DROPIN%/*}" "${LDSO%/*}"
+	cat >"$DROPIN" <<-EOF
+		# Written by zynthian_pipewire.sh enable: PipeWire in jack2.service's place. zynthian_pipewire.sh disable removes it.
+		[Unit]
+		Description=PipeWire Audio Server (JACK)
+
+		[Service]
+		Environment=PIPEWIRE_RUNTIME_DIR=/run/pipewire
+		Environment=XDG_RUNTIME_DIR=/run/pipewire
+		RuntimeDirectory=pipewire
+		ExecStartPre=$ZYNTHIAN_SYS_DIR/sbin/zynthian_pipewire.sh config
+		ExecStart=
+		ExecStart=/usr/bin/pipewire -c zynthian.conf
+	EOF
+	echo "$PW_JACK_DIR" >"$LDSO"
+	$LDCONFIG
+	$SYSTEMCTL --global mask $USER_UNITS >/dev/null 2>&1
+	$SYSTEMCTL daemon-reload
+	echo "zynthian_pipewire: enabled; restart jack2 and zynthian (systemctl restart jack2 zynthian)"
+}
+
+disable() {
+	rm -f "$DROPIN" "$LDSO" "$PW_CONF" "$PW_CONF_D" "$JACK_CONF_D" "$WP_CONF_D"
+	rmdir "${DROPIN%/*}" "${PW_CONF_D%/*}" "${JACK_CONF_D%/*}" "${WP_CONF_D%/*}" 2>/dev/null
+	rmdir "${PW_CONF%/*}" "${WP_CONF_D%/*/*}" 2>/dev/null
+	$LDCONFIG
+	$SYSTEMCTL --global unmask $USER_UNITS >/dev/null 2>&1
+	$SYSTEMCTL daemon-reload
+	echo "zynthian_pipewire: disabled; restart jack2 and zynthian (systemctl restart jack2 zynthian)"
+}
+
+case "${1:-}" in
+enable) enable ;;
+disable) disable ;;
+config) write_config ;;
+status) if [ -f "$DROPIN" ]; then echo pipewire; else echo jack2; fi ;;
+*)
+	echo "usage: $0 enable|disable|config|status" >&2
+	exit 2
+	;;
+esac
