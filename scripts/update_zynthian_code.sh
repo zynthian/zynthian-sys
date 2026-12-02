@@ -37,13 +37,13 @@ cd $ZYNTHIAN_DIR/zyncoder
 branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
 git checkout .
 git clean -f
-if [ "$RESET_ZYNTHIAN_REPOSITORIES" == "1" ]; then
+if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 	git merge --abort
 	git fetch
 	git reset --hard origin/$branch
 	ui_changed=1
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
-  echo -e "Repository 'zyncoder' frozen in tag release '$branch'!"
+	echo -e "Repository 'zyncoder' frozen in tag release '$branch'!"
 else
 	git pull | grep -q -v 'Already up.to.date.' && ui_changed=1
 fi
@@ -54,13 +54,13 @@ cd $ZYNTHIAN_UI_DIR
 branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
 git checkout .
 git clean -f
-if [ "$RESET_ZYNTHIAN_REPOSITORIES" == "1" ]; then
+if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 	git merge --abort
 	git fetch
 	git reset --hard origin/$branch
 	ui_changed=1
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
-  echo -e "Repository 'zynthian-ui' frozen in tag release '$branch'!"
+	echo -e "Repository 'zynthian-ui' frozen in tag release '$branch'!"
 else
 	git pull | grep -q -v 'Already up.to.date.' && ui_changed=1
 fi
@@ -71,44 +71,31 @@ cd $ZYNTHIAN_DIR/zynthian-webconf
 branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
 git checkout .
 git clean -f
-if [ "$RESET_ZYNTHIAN_REPOSITORIES" == "1" ]; then
+if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 	git merge --abort
 	git fetch
 	git reset --hard origin/$branch
 	webconf_changed=1
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
-  echo -e "Repository 'zynthian-webconf' frozen in tag release '$branch'!"
+	echo -e "Repository 'zynthian-webconf' frozen in tag release '$branch'!"
 else
 	git pull | grep -q -v 'Already up.to.date.' && webconf_changed=1
 fi
 
 echo "Updating zynthian-help..."
-if [ ! -e "$ZYNTHIAN_DIR/zynthian-help" ]; then
-	# Systems older than the help repository => clone it, on the same branch/tag release as zynthian-ui if available
-	ui_branch=$(git -C $ZYNTHIAN_UI_DIR branch | sed -n -e 's/^\* \(.*\)/\1/p')
-	[ -n "$ZYNTHIAN_HELP_REPO" ] || ZYNTHIAN_HELP_REPO="https://github.com/zynthian/zynthian-help.git"
-	echo "Repository 'zynthian-help' not found => cloning from $ZYNTHIAN_HELP_REPO ..."
-	if git clone "$ZYNTHIAN_HELP_REPO" "$ZYNTHIAN_DIR/zynthian-help"; then
-		help_changed=1
-		git -C "$ZYNTHIAN_DIR/zynthian-help" checkout "$ui_branch" 2> /dev/null || \
-			git -C "$ZYNTHIAN_DIR/zynthian-help" checkout "tags/$ui_branch" -B "$ui_branch" 2> /dev/null || \
-			echo "Branch '$ui_branch' not available in 'zynthian-help' => using the default branch"
-	fi
-fi
-if cd $ZYNTHIAN_DIR/zynthian-help; then
-	branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
-	git checkout .
-	git clean -f
-	if [ "$RESET_ZYNTHIAN_REPOSITORIES" == "1" ]; then
-		git merge --abort
-		git fetch
-		git reset --hard origin/$branch
-		help_changed=1
-	elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
-		echo -e "Repository 'zynthian-help' frozen in tag release '$branch'!"
-	else
-		git pull | grep -q -v 'Already up.to.date.' && help_changed=1
-	fi
+cd $ZYNTHIAN_DIR/zynthian-help
+branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
+git checkout .
+git clean -f
+if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
+	git merge --abort
+	git fetch
+	git reset --hard origin/$branch
+	help_changed=1
+elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
+	echo -e "Repository 'zynthian-help' frozen in tag release '$branch'!"
+else
+	git pull | grep -q -v 'Already up.to.date.' && help_changed=1
 fi
 
 cd $ZYNTHIAN_CONFIG_DIR/jalv

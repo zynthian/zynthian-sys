@@ -37,7 +37,7 @@ set -o errtrace
 #IFS=$'\n\t'
 
 function catch_error {
-	echo "Error Catched! Aborting Zynthian Update ...";
+	echo "Error Catched! Aborting Update Recipes ...";
 	exit 1
 }
 
