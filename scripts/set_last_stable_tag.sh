@@ -55,9 +55,9 @@ for repo_dir in 'zynthian-sys' 'zyncoder' 'zynthian-ui' 'zynthian-help' 'zynthia
     if [[ "$branch" != "$last_stag" ]]; then
         echo -e "Upgrading '$repo_dir' to tag release '$last_stag' ..."
         git checkout .
-        git branch -D $last_stag || true
+        git branch -D $last_stag 2>/dev/null || true
         git checkout tags/$last_stag -b $last_stag
-        git branch -D $branch || true
+        git branch -D $branch 2>/dev/null || true
     fi
     popd > /dev/null
 done
