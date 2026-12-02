@@ -92,9 +92,15 @@ COLOR_LEVEL_BAD = (230, 60, 50)
 # Free disk space below these (bytes) is shown amber / red
 DISK_FREE_WARN = 1024 ** 3
 DISK_FREE_BAD = 500 * 1024 ** 2
-# CPU temperature (°C) shown amber / red from these (the Pi throttles from 80°C); bar full scale
-TEMP_WARN = 70
-TEMP_BAD = 80
+# CPU temperature bar color: (from °C, color), highest first; below them all => blue. The Pi throttles from 80°C.
+TEMP_COLORS = (
+    (80, COLOR_LEVEL_BAD),     # red
+    (75, (240, 130, 30)),      # orange
+    (60, (230, 210, 50)),      # yellow
+    (20, COLOR_LEVEL_OK),      # green
+)
+COLOR_TEMP_COLD = (70, 140, 230)  # blue
+# CPU temperature bar full scale (°C)
 TEMP_MAX = 90
 
 # System resources banner refresh period (seconds)
@@ -298,12 +304,8 @@ def usage_color(fraction):
 
 
 def temp_color(temp):
-    """Bar color for CPU temperature (°C): green, amber, red"""
-    if temp >= TEMP_BAD:
-        return COLOR_LEVEL_BAD
-    if temp >= TEMP_WARN:
-        return COLOR_LEVEL_WARN
-    return COLOR_LEVEL_OK
+    """Bar color for CPU temperature (°C): blue, green, yellow, orange, red"""
+    return next((color for limit, color in TEMP_COLORS if temp >= limit), COLOR_TEMP_COLD)
 
 
 def disk_color(free):
@@ -400,7 +402,7 @@ class ProgressScreen:
         items.append(([f"CPU {st.cpu:.0f}%"], "CPU 100%", st.cpu / 100, usage_color(st.cpu / 100)))
         if st.temp is not None:
             items.append(([f"Temp {st.temp:.0f}°C", f"{st.temp:.0f}°C"], "Temp 100°C",
-                          st.temp / TEMP_MAX, temp_color(st.temp)))
+                          st.temp / TEMP_MAX, temp_color(round(st.temp))))
 
         pad = max(4, self.w // 80)
         widths = self.banner_widths([draw.textlength(item[1], font=self.stats_font) for item in items],
