@@ -1,0 +1,48 @@
+From 068c84f3f7c9b54e04a76bfc40b6618fa4504265 Mon Sep 17 00:00:00 2001
+From: Pau Aliagas <linuxnow@gmail.com>
+Date: Thu, 3 Dec 2026 10:09:01 +0100
+Subject: [PATCH] Controllers: start with no engine, so the first setEngineType
+ picks one
+
+Dexed::setEngineType returns early when engineType == tp and
+controllers.core != NULL. The constructor calls it before either member
+is set: Controllers() leaves core uninitialised and Dexed leaves
+engineType uninitialised. When operator new hands Dexed reused heap
+memory with a 0 type byte and a stale pointer where core lives, the call
+returns at once, core stays that stale pointer, and the first note
+renders through it: Dx7Note::compute calls ctrls->core->render through a
+garbage vtable and the host dies with SIGSEGV. A host whose heap happens
+to be clean gets zeroes and plays, which is why it shows in some hosts
+and not others.
+
+Set core to NULL in Controllers(), so the first setEngineType always
+assigns the engine.
+
+Measured on a Raspberry Pi 5 (aarch64, Debian trixie), dexed.lv2 32cce1e
+built as Zynthian's recipe builds it (lvtk-plugin-1, -O3), with g++ 12
+and 14; three notes at velocity 100 into a private JACK server at
+48 kHz / 256, the peak of the output:
+- unpatched, in omx-clap-host: the worker dies on the first note, silent
+  (as Zynthian's prebuilt dexed.so does); in mod-host: -9.9 dBFS.
+- unpatched, with operator new filling memory with the qword 0x18 (the
+  stale word gdb read): silent in both hosts, the worker dead.
+- patched: -9.9 dBFS in both hosts, with and without that fill.
+---
+ src/msfa/controllers.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/msfa/controllers.h b/src/msfa/controllers.h
+index b8179e2..5fdf629 100644
+--- a/src/msfa/controllers.h
++++ b/src/msfa/controllers.h
+@@ -103,6 +103,7 @@ public:
+         amp_mod = 0;
+         pitch_mod = 0;
+         eg_mod = 0;
++        core = NULL;
+     }
+ 
+     void refresh() {
+-- 
+2.56.0
+
