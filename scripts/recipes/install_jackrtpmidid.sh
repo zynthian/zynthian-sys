@@ -18,8 +18,11 @@ git -C jackrtpmidid apply "$ZYNTHIAN_SYS_DIR/scripts/recipes/jackrtpmidid_sysex.
 cd jackrtpmidid/jackrtpmidid
 sed -i "s#../../../../../SDK/beb/common_src#../../BEBSDK#g" nbproject/Makefile-Release.mk
 sed -i "s#../../../../../SDK/beb/common_src#../../BEBSDK#g" nbproject/Makefile-Debug.mk
-make CONF=Release
-cp ./dist/Release/GNU-Linux/jackrtpmidid /usr/local/bin
+make CONF=Release && install -m 755 ./dist/Release/GNU-Linux/jackrtpmidid /usr/local/bin/jackrtpmidid
+# Restart only if running: a stopped service (fresh install, or low-memory update) is started later anyway
+if systemctl -q is-active jackrtpmidid 2>/dev/null; then
+        systemctl restart jackrtpmidid
+fi
 
 # Roll-back to pre-IPv6 version
 #git checkout ccbdb58
