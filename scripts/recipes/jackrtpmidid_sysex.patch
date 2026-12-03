@@ -1,0 +1,102 @@
+diff --git a/jackrtpmidid.cpp b/jackrtpmidid.cpp
+index dbee800..291d520 100644
+--- a/jackrtpmidid.cpp
++++ b/jackrtpmidid.cpp
+@@ -144,8 +144,8 @@ int jack_process(jack_nframes_t nframes, void *arg)
+     unsigned int TempRead, LastBufferPos, TempWrite;
+     unsigned char RunningStatus;
+     unsigned int NumBytesToRead;
+-    unsigned char SYSEXBuffer[512];
+     unsigned int SYSEXSize;
++    unsigned int ScanPtr, CopyPtr;
+     unsigned char SYSEXByte;
+     size_t NumBytesInEvent;
+     unsigned int ByteCounter;
+@@ -170,29 +170,43 @@ int jack_process(jack_nframes_t nframes, void *arg)
+ 
+             if (RunningStatus==0xF0)
+             {  // Specific SYSEX processing
+-                SYSEXBuffer[0]=0xF0;
++                // Find SYSEX size by searching 0xF7 directly in the FIFO: no intermediate buffer, so the only
++                // size limits are the RTP-MIDI SYSEX buffer and the FIFO.
++                // Any other status byte before 0xF7 means the SYSEX is truncated (e.g. it overflowed the RTP-MIDI buffer)
++                ScanPtr=TempRead;
+                 SYSEXSize=0;
+-
+-                // Read SYSEX size by searching 0xF7
+                 do {
+-                    SYSEXByte=MIDI2JACK.FIFO[TempRead];
+-                    TempRead+=1;
+-                    if (TempRead>=MIDI_CHAR_FIFO_SIZE) TempRead=0;  // Could be a mask for faster update
+-
+-                    SYSEXBuffer[SYSEXSize]=SYSEXByte;
++                    SYSEXByte=MIDI2JACK.FIFO[ScanPtr];
++                    if ((SYSEXSize>0)&&(SYSEXByte>=0x80)&&(SYSEXByte!=0xF7)) break;    // Leave ScanPtr on the new status byte
+                     SYSEXSize++;
+-                } while ((SYSEXSize<512)&&(SYSEXByte!=0xF7));
++                    ScanPtr+=1;
++                    if (ScanPtr>=MIDI_CHAR_FIFO_SIZE) ScanPtr=0;
++                } while ((SYSEXByte!=0xF7)&&(ScanPtr!=LastBufferPos));
+ 
+-                // If SYSEX is too big or 0xF7 not found, reject the message
++                // Send only a complete SYSEX
+                 if (SYSEXByte==0xF7)
+                 {
+-                    // Allocate JACK buffer
+                     Buffer=jack_midi_event_reserve (out_port_buf, 0, SYSEXSize);
+                     if (Buffer!=0)
+                     {  // Copy SYSEX message in the buffer
+-                        memcpy (Buffer, &SYSEXBuffer[0], SYSEXSize);
++                        CopyPtr=TempRead;
++                        for (ByteCounter=0; ByteCounter<SYSEXSize; ByteCounter++)
++                        {
++                            Buffer[ByteCounter]=MIDI2JACK.FIFO[CopyPtr];
++                            CopyPtr+=1;
++                            if (CopyPtr>=MIDI_CHAR_FIFO_SIZE) CopyPtr=0;
++                        }
+                     }
+                 }
++
++                // Always skip the whole SYSEX (sent, rejected by JACK or truncated) so that its data bytes
++                // are never parsed as MIDI messages
++                TempRead=ScanPtr;
++            }
++            else if (RunningStatus<0x80)
++            {  // Data byte without status byte: not a valid MIDI message, discard it
++                TempRead+=1;
++                if (TempRead>=MIDI_CHAR_FIFO_SIZE) TempRead=0;
+             }
+             else
+             {  // Non SYSEX
+@@ -204,27 +218,14 @@ int jack_process(jack_nframes_t nframes, void *arg)
+                 else NumBytesToRead=1;
+ 
+                 // Generate the message in JACK buffer
++                // Message is consumed from the FIFO even if JACK has no room for it, else this loop never ends
+                 Buffer=jack_midi_event_reserve (out_port_buf, 0, NumBytesToRead);
+-                if (Buffer!=0)
++                for (ByteCounter=0; ByteCounter<NumBytesToRead; ByteCounter++)
+                 {
+-                    Buffer[0]=RunningStatus;
++                    if (Buffer!=0) Buffer[ByteCounter]=MIDI2JACK.FIFO[TempRead];
+                     TempRead+=1;
+                     if (TempRead>=MIDI_CHAR_FIFO_SIZE) TempRead=0;  // Could be a mask for faster update
+-
+-                    if (NumBytesToRead>1)       // Read first byte as we are alreay pointing it
+-                    {
+-                        Buffer[1]=MIDI2JACK.FIFO[TempRead];
+-                        TempRead+=1;
+-                        if (TempRead>=MIDI_CHAR_FIFO_SIZE) TempRead=0;  // Could be a mask for faster update
+-                    }
+-
+-                    if (NumBytesToRead==3)      // Read second byte (avoid loop for standard MIDI messages)
+-                    {
+-                        Buffer[2]=MIDI2JACK.FIFO[TempRead];
+-                        TempRead+=1;
+-                        if (TempRead>=MIDI_CHAR_FIFO_SIZE) TempRead=0;  // Could be a mask for faster update
+-                    }
+-                }  // Buffer to JACK allocated
++                }
+             }  // Non SYSEX message
+         }  // loop over all events in the queue
+ 
