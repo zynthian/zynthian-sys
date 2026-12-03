@@ -343,6 +343,20 @@ if apply_patch "20261129.1" all; then
 	EOF
 fi
 
+# The native engines' LV2 forms, so a chain can run them as LV2 plugins: ZynAddSubFX LV2 from Debian (KXStudio's
+# 5:3.0.5 wins by its epoch otherwise, so it is held, as the setup does) and setBfree's b_synth from its build tree
+if apply_patch "20261203.1" all; then
+	apt-get -y update --allow-releaseinfo-change
+	apt-get -y install zynaddsubfx-lv2/trixie
+	apt-mark hold zynaddsubfx-lv2
+	if [ -d "$ZYNTHIAN_SW_DIR/setBfree/lv2/b_synth" ]; then
+		rm -rf "$ZYNTHIAN_PLUGINS_DIR/lv2/b_synth.lv2"
+		cp -a "$ZYNTHIAN_SW_DIR/setBfree/lv2/b_synth" "$ZYNTHIAN_PLUGINS_DIR/lv2/b_synth.lv2"
+	else
+		$ZYNTHIAN_RECIPE_DIR/install_setbfree.sh
+	fi
+fi
+
 # -----------------------------------------------------------------------------
 # Template Patches
 # -----------------------------------------------------------------------------
