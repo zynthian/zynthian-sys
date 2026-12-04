@@ -343,6 +343,11 @@ if apply_patch "20261129.1" all; then
 	EOF
 fi
 
+# Install patch to fix sysex handling in jackrtpmidid
+if apply_patch "20261203.1"; then
+	$ZYNTHIAN_RECIPE_DIR/install_jackrtpmidid.sh
+fi
+
 # -----------------------------------------------------------------------------
 # Template Patches
 # -----------------------------------------------------------------------------
