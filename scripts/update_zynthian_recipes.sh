@@ -348,6 +348,11 @@ if apply_patch "20261203.1"; then
 	$ZYNTHIAN_RECIPE_DIR/install_jackrtpmidid.sh
 fi
 
+# Update jalv to support -p option
+if apply_patch "20261204.1" "all"; then
+    $ZYNTHIAN_RECIPE_DIR/install_lv2_just_jalv.sh
+fi
+
 # -----------------------------------------------------------------------------
 # Template Patches
 # -----------------------------------------------------------------------------
