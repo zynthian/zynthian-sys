@@ -27,6 +27,7 @@ echo "# stand-in" >"$work/config/plugin-hostd.conf"
 cat >"$work/bin/plugin-hostd" <<'STUB'
 #!/bin/bash
 echo "$*" >>"$FAKE_ARGS"
+[ -z "$FAKE_ENV" ] || echo "LV2_PATH=$LV2_PATH" >>"$FAKE_ENV"
 sleep "${FAKE_DELAY:-0}"
 [ -n "$FAKE_SILENT" ] || echo "${FAKE_LINE:-plugin-hostd ready!}"
 exec -a plugin-hostd python3 -c 'import time; time.sleep(30)' "$@"
@@ -103,6 +104,33 @@ check "and no second one is started" test "$(wc -l <"$work/args")" = 1
 check "nor a PID printed for it: it is not the caller's" test ! -s "$work/again"
 check "and it says so" grep -q "already running on port 59557" <<<"$out"
 cleanup
+
+echo "-- Pianoteq's LV2: given to the daemon only"
+mkdir -p "$work/sw/pianoteq/arm-64bit/Pianoteq 9.lv2" "$work/sw/pianoteq/arm-64bit/Pianoteq 9.vst3"
+touch "$work/sw/pianoteq/arm-64bit/Pianoteq 9.lv2/manifest.ttl"
+ptq="$work/sw/pianoteq/arm-64bit"
+pianoteq_start() {
+	FAKE_LINE="fake-hostd is up" env_run env ZYNTHIAN_SW_DIR="$work/sw" FAKE_ENV="$work/env" LV2_PATH="$1" \
+		"$START" 59557 >/dev/null 2>&1
+}
+pianoteq_start "/usr/lib/lv2:/usr/local/lib/lv2"
+check "the daemon gets Pianoteq's directory after Zynthian's LV2_PATH" \
+	grep -qxF "LV2_PATH=/usr/lib/lv2:/usr/local/lib/lv2:$ptq" "$work/env"
+cleanup; rm -f "$work/env"
+pianoteq_start "/usr/lib/lv2:$ptq"
+check "and not twice when LV2_PATH already has it" grep -qxF "LV2_PATH=/usr/lib/lv2:$ptq" "$work/env"
+cleanup; rm -f "$work/env"
+pianoteq_start ""
+check "an empty LV2_PATH becomes the directory alone" grep -qxF "LV2_PATH=$ptq" "$work/env"
+cleanup; rm -f "$work/env"
+rm "$work/sw/pianoteq/arm-64bit/Pianoteq 9.lv2/manifest.ttl"
+pianoteq_start "/usr/lib/lv2"
+check "a directory with no LV2 bundle in it is not added" grep -qxF "LV2_PATH=/usr/lib/lv2" "$work/env"
+cleanup; rm -f "$work/env"
+rm -rf "$work/sw"
+pianoteq_start "/usr/lib/lv2"
+check "without Pianoteq, LV2_PATH is Zynthian's" grep -qxF "LV2_PATH=/usr/lib/lv2" "$work/env"
+cleanup; rm -f "$work/env"
 
 echo "-- mod-host-backend.sh start goes through plugin-hostd-start.sh"
 mkdir -p "$work/sbin"
