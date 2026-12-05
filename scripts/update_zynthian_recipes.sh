@@ -37,7 +37,7 @@ set -o errtrace
 #IFS=$'\n\t'
 
 function catch_error {
-	echo "Error Catched! Aborting Zynthian Update ...";
+	echo "Error Catched! Aborting Update Recipes ...";
 	exit 1
 }
 
@@ -74,11 +74,18 @@ else
 	echo "Only patches for all architectures will be applied => Prebuilt binaries are only available for aarch64!"
 fi
 
+# Used to force skipping patches
+force_skip_patches="0"
+
 # Check if a patch must be applied. It sets "patchlevel", so the last patch level is saved at the end.
 #   $1: patch level
 #   $2: "all" => apply in all architectures. By default, patches are applied only if prebuilt_patches=1
 function apply_patch {
 	patchlevel="$1"
+	if [[ "$force_skip_patches" == "1" ]]; then
+		echo "Skipping patch $patchlevel => Skip forced!"
+		return 1
+	fi
 	if [[ ! "$current_patchlevel" < "$patchlevel" ]]; then
 		return 1
 	fi
@@ -288,6 +295,19 @@ fi
 # Install websocket-server library for python
 if apply_patch "20261111.1" all; then
 	pip3 install websocket-server
+fi
+
+# Force to tag-release
+if apply_patch "20261120.1"; then
+	cd $ZYNTHIAN_SYS_DIR
+	sys_branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
+	if [[ "$sys_branch" == "$ZYNTHIAN_STABLE_BRANCH" ]]; then
+		set_envar.py ZYNTHIAN_STABLE_TAG last
+		export ZYNTHIAN_STABLE_TAG="last"
+		set_last_stable_tag.sh
+		update_zynthian_sys.sh
+		force_skip_patches="1"
+	fi
 fi
 
 # Replace the aubionotes service with the audio to MIDI converter (zynthian-ui global processor)

@@ -187,54 +187,58 @@ fi
 powersave_control.sh off
 
 #------------------------------------------------------------------------------
-# If attached to stable tag-releases, check if already in the last tag
+# Enable strict mode and Catch errors with trap
+#------------------------------------------------------------------------------
+
+set -euo pipefail
+set -o errtrace
+
+function catch_error {
+	echo "Error Catched! Aborting Zynthian Update ...";
+	exit 1
+}
+
+trap "catch_error" ERR
+
+#------------------------------------------------------------------------------
+# Start Real Update => Until now just preparing ...
 #------------------------------------------------------------------------------
 
 progress "Updating zynthian-sys"
 
+#------------------------------------------------------------------------------
+# If attached to last stable tag-release, check if already in the last tag
+#------------------------------------------------------------------------------
 if [[ "$ZYNTHIAN_STABLE_TAG" == "last" ]]; then
-  for repo_dir in 'zynthian-ui' 'zynthian-sys' 'zynthian-webconf' 'zynthian-data' 'zyncoder' ; do
-		echo "Checking '$repo_dir' for stable tag-releases ..."
-    pushd /zynthian/$repo_dir > /dev/null
-    # Take last tag
-    #git remote update origin --prune
-    git fetch --tags --all --prune --prune-tags --force
-    readarray -t stags <<<$(sort <<<$(git tag -l $ZYNTHIAN_STABLE_BRANCH-*))
-    last_stag=${stags[-1]}
-    echo -e "\tlast release-tag: $last_stag"
-    # Get current branch
-    branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
-    echo -e "\tcurrent branch: $branch"
-    # Upgrade to last release tag if needed
-    if [[ "$branch" != "$last_stag" ]]; then
-      echo -e "Upgrading '$repo_dir' to tag release '$last_stag' ..."
-      git checkout .
-      git branch -D $last_stag
-      git checkout tags/$last_stag -b $last_stag
-      git branch -D $branch
-    fi
-    popd > /dev/null
-  done
+	set_last_stable_tag.sh
+fi
 
 #------------------------------------------------------------------------------
 # Pull from zynthian-sys repository ...
 #------------------------------------------------------------------------------
+
+cd $ZYNTHIAN_SYS_DIR
+export ZYNTHIAN_SYS_BRANCH=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
+echo "Updating zynthian-sys ($ZYNTHIAN_SYS_BRANCH)..."
+git checkout .
+git clean -f
+if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
+	git merge --abort
+	git fetch
+	git reset --hard origin/$ZYNTHIAN_SYS_BRANCH
+elif [[ $ZYNTHIAN_SYS_BRANCH == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
+	echo -e "Repository 'zynthian-sys' frozen in tag release '$ZYNTHIAN_SYS_BRANCH'!"
 else
-  cd $ZYNTHIAN_SYS_DIR
-  export ZYNTHIAN_SYS_BRANCH=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
-  echo "Updating zynthian-sys ($ZYNTHIAN_SYS_BRANCH)..."
-  git checkout .
-  git clean -f
-  if [ "$RESET_ZYNTHIAN_REPOSITORIES" == "1" ]; then
-    git merge --abort
-    git fetch
-    git reset --hard origin/$ZYNTHIAN_SYS_BRANCH
-  elif [[ $ZYNTHIAN_SYS_BRANCH == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
-    echo -e "Repository 'zynthian-sys' frozen in tag release '$ZYNTHIAN_SYS_BRANCH'!"
-  else
-    git pull
-  fi
+	git pull | grep -q -v 'Already up.to.date.' && sys_changed=1
 fi
+
+
+# -----------------------------------------------------------------------------
+# Disable strict mode and error trap
+# -----------------------------------------------------------------------------
+
+set +eu
+trap - ERR
 
 #------------------------------------------------------------------------------
 # Set/Reset patchlevel if specified ...

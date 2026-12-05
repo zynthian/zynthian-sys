@@ -531,8 +531,8 @@ $ZYNTHIAN_RECIPE_DIR/install_odin2_prebuilt.sh
 $ZYNTHIAN_RECIPE_DIR/install_OB-Xf_prebuilt.sh
 $ZYNTHIAN_RECIPE_DIR/install_monique_monosynth_prebuilt.sh
 $ZYNTHIAN_RECIPE_DIR/install_mimid_prebuilt.sh
-$ZYNTHIAN_RECIPE_DIR/install_helm_prebuilt.sh
 $ZYNTHIAN_RECIPE_DIR/install_qmidiarp_prebuilt.sh
+$ZYNTHIAN_RECIPE_DIR/install_aether_reverb_prebuilt.sh
 
 $ZYNTHIAN_RECIPE_DIR/install_jc303.sh
 $ZYNTHIAN_RECIPE_DIR/install_string-machine.sh
