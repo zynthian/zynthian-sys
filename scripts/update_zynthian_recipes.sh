@@ -28,6 +28,9 @@
 source "$ZYNTHIAN_SYS_DIR/scripts/zynthian_envars_extended.sh"
 source "$ZYNTHIAN_SYS_DIR/scripts/delayed_action_flags.sh"
 
+# Scripts from both folders are called by name (set_envar.py, set_last_stable_tag.sh, ...)
+export PATH="$ZYNTHIAN_SYS_DIR/scripts:$ZYNTHIAN_SYS_DIR/sbin:$PATH"
+
 #------------------------------------------------------------------------------
 # Enable strict mode and Catch errors with trap
 #------------------------------------------------------------------------------
@@ -76,16 +79,19 @@ fi
 
 # Used to force skipping patches
 force_skip_patches="0"
+# Last patch level considered. Saved at the end if higher than current_patchlevel.
+patchlevel="$current_patchlevel"
 
 # Check if a patch must be applied. It sets "patchlevel", so the last patch level is saved at the end.
 #   $1: patch level
 #   $2: "all" => apply in all architectures. By default, patches are applied only if prebuilt_patches=1
 function apply_patch {
-	patchlevel="$1"
 	if [[ "$force_skip_patches" == "1" ]]; then
-		echo "Skipping patch $patchlevel => Skip forced!"
+		# Don't record the level: a skipped patch has not been applied
+		echo "Skipping patch $1 => Skip forced!"
 		return 1
 	fi
+	patchlevel="$1"
 	if [[ ! "$current_patchlevel" < "$patchlevel" ]]; then
 		return 1
 	fi
@@ -96,6 +102,26 @@ function apply_patch {
 	echo "Applying patch $patchlevel ..."
 	return 0
 }
+
+# -----------------------------------------------------------------------------
+# One-off move of installs left on the stable (staging) branch by the stable
+# image to the last stable tag-release (see migrate_to_stable_tag.sh).
+# Normally done by update_zynthian.sh before pulling. This catches updates started
+# by an older update_zynthian.sh that doesn't do it.
+# Not a numbered patch, so it runs whatever the patch level is: patches with later
+# levels were published before it, so a level check skipped it on some installs.
+# Done before any patch, so no staging patch is applied before moving.
+# -----------------------------------------------------------------------------
+
+migrate_rc=0
+migrate_to_stable_tag.sh || migrate_rc=$?
+if [[ $migrate_rc -eq 0 ]]; then
+	export ZYNTHIAN_STABLE_TAG="last"
+	update_zynthian_sys.sh
+	# The patches below belong to the staging branch: skip them. The tag-release's
+	# own patches are applied by the next update.
+	force_skip_patches="1"
+fi
 
 # -----------------------------------------------------------------------------
 # Patches to ORAM
@@ -297,18 +323,7 @@ if apply_patch "20261111.1" all; then
 	pip3 install websocket-server
 fi
 
-# Force to tag-release
-if apply_patch "20261120.1"; then
-	cd $ZYNTHIAN_SYS_DIR
-	sys_branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
-	if [[ "$sys_branch" == "$ZYNTHIAN_STABLE_BRANCH" ]]; then
-		set_envar.py ZYNTHIAN_STABLE_TAG last
-		export ZYNTHIAN_STABLE_TAG="last"
-		set_last_stable_tag.sh
-		update_zynthian_sys.sh
-		force_skip_patches="1"
-	fi
-fi
+# Patch "20261120.1" (force to tag-release) is now done before all patches (see above)
 
 # Replace the aubionotes service with the audio to MIDI converter (zynthian-ui global processor)
 if apply_patch "20261127.2" all; then

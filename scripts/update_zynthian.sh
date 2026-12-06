@@ -30,6 +30,11 @@
 
 source "$ZYNTHIAN_SYS_DIR/scripts/zynthian_envars_extended.sh"
 
+# The update calls scripts from both folders by name, but its PATH comes from whatever
+# launched it: the zynthian and webconf services only have sbin, a non-interactive
+# shell has neither. The transient update unit and all sub-scripts inherit this.
+export PATH="$ZYNTHIAN_SYS_DIR/scripts:$ZYNTHIAN_SYS_DIR/sbin:$PATH"
+
 UPDATE_UNIT="zynthian-update"
 UPDATE_LOG="/tmp/zynthian_update.log"
 UPDATE_STATE_DIR="/run/zynthian_update"
@@ -207,10 +212,18 @@ trap "catch_error" ERR
 progress "Updating zynthian-sys"
 
 #------------------------------------------------------------------------------
-# If attached to last stable tag-release, check if already in the last tag
+# Move to the last stable tag-release, before pulling, so staging code is never
+# applied on the way:
+#  + once only, if still on the stable (staging) branch where the stable image
+#    left it (see migrate_to_stable_tag.sh)
+#  + if attached to it (ZYNTHIAN_STABLE_TAG="last") and a newer one is out
 #------------------------------------------------------------------------------
-if [[ "$ZYNTHIAN_STABLE_TAG" == "last" ]]; then
-	set_last_stable_tag.sh
+migrate_rc=0
+migrate_to_stable_tag.sh || migrate_rc=$?
+if [[ $migrate_rc -eq 0 ]]; then
+	export ZYNTHIAN_STABLE_TAG="last"
+elif [[ "$ZYNTHIAN_STABLE_TAG" == "last" ]]; then
+	set_last_stable_tag.sh || echo "WARNING: Can't move to the last stable tag-release."
 fi
 
 #------------------------------------------------------------------------------
