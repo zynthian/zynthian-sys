@@ -11,7 +11,7 @@ source "$ZYNTHIAN_SYS_DIR/scripts/delayed_action_flags.sh"
 
 # Hardware Autoconfig
 echo -e "\nRunning autoconfig..." >> /root/first_boot.log
-$ZYNTHIAN_SYS_DIR/sbin/zynthian_autoconfig.py 2>&1 >> /root/first_boot.log
+$ZYNTHIAN_SYS_DIR/sbin/zynthian_autoconfig.py >> /root/first_boot.log 2>&1
 if [ -f $REBOOT_FLAGFILE ]; then
 	echo -e "Preparing reboot after config..." >> /root/first_boot.log
 	clean_all_flags
@@ -33,11 +33,11 @@ fi
 
 # Fix ALSA mixer settings
 echo -e "\nFixing ALSA mixer settings..." >> /root/first_boot.log
-$ZYNTHIAN_SYS_DIR/sbin/fix_alsamixer_settings.sh 2>&1 >> /root/first_boot.log
+$ZYNTHIAN_SYS_DIR/sbin/fix_alsamixer_settings.sh >> /root/first_boot.log 2>&1
 
 # Regenerate Keys
 echo -e "\nRegenerating keys..." >> /root/first_boot.log
-$ZYNTHIAN_SYS_DIR/sbin/regenerate_keys.sh 2>&1 >> /root/first_boot.log
+$ZYNTHIAN_SYS_DIR/sbin/regenerate_keys.sh >> /root/first_boot.log 2>&1
 
 # Create WIFI access point
 $ZYNTHIAN_SYS_DIR/sbin/create_wifi_access_point.sh
@@ -58,6 +58,11 @@ while [[ ! -f "$ZYNTHIAN_CONFIG_DIR/img/fb_zynthian_error.jpg" && $counter -lt 1
 	sleep 0.5
 done
 sleep 1
+
+# Make sure zynthian UI runs after the final reboot. It is normally enabled in the
+# "reboot after config" branch above, but that is skipped if autoconfig fails.
+echo -e "Enabling Zynthian UI ..." >> /root/first_boot.log
+systemctl enable zynthian
 
 # Disable first_boot service
 echo -e "Disabling first boot process ..." >> /root/first_boot.log

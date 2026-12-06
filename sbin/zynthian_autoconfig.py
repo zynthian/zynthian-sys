@@ -26,6 +26,7 @@
 import os
 import sys
 import glob
+import shutil
 from subprocess import check_output, PIPE
 
 # --------------------------------------------------------------------
@@ -186,8 +187,13 @@ if __name__ == "__main__":
 			res = check_output(f"{zsys_dir}/scripts/update_zynthian_sys.sh", shell=True, stderr=PIPE, encoding="utf8")
 			print(res)
 
-			check_output(f"rm -rf {zyn_dir}/zyncoder/build", shell=True)
-			check_output(f"rm -rf {zconfig_dir}/img", shell=True)
+			# Removal may fail without harm: a library held open by a running process
+			# (e.g. zynthian-webconf has libzyncore.so loaded) leaves a ".nfsXXXX" file
+			# on an NFS root, so the directory can't be removed. zynthian.sh rebuilds
+			# zyncore whenever libzyncore.so is missing, so don't let this stop the
+			# reboot flag being set.
+			shutil.rmtree(f"{zyn_dir}/zyncoder/build", ignore_errors=True)
+			shutil.rmtree(f"{zconfig_dir}/img", ignore_errors=True)
 			check_output(f"{zsys_dir}/scripts/delayed_action_flags.sh set reboot", shell=True)
 		else:
 			print(f"Zynthian already configured for {config_name}.")
