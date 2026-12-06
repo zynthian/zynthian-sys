@@ -154,7 +154,10 @@ export ZYNTHIAN_SETUP_APT_CLEAN="TRUE" # Set TRUE to clean /var/cache/apt during
 #------------------------------------------------------------------------------
 
 export ZYNTHIAN_STABLE_BRANCH="vangelis"
-export ZYNTHIAN_STABLE_TAG="2610"
+# Default only: don't override zynthian_envars.sh (sourced above), which sets "last"
+# to follow the last stable tag-release. The update runs in a fresh environment, so
+# overriding it here made the update ignore "last".
+export ZYNTHIAN_STABLE_TAG="${ZYNTHIAN_STABLE_TAG:-2610}"
 export ZYNTHIAN_TESTING_BRANCH="tomita"
 
 #------------------------------------------------------------------------------
