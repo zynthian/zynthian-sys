@@ -1,0 +1,94 @@
+#!/bin/bash
+# The latest PipeWire release for the PipeWire option (sbin/zynthian_pipewire.sh), built from Debian's own packaging
+#
+# Since PipeWire 1.3.81 jack_client_close() frees its ports' memory maps twice (PipeWire #5455): a JACK client that
+# closes with linked ports, as mod-host removing a plugin does, can crash. Upstream fixed it in 3aa4cf18f, first
+# released in 1.6.10; Debian trixie and Raspberry Pi OS ship 1.4.2. This takes the archive's pipewire source package's
+# debian/ directory, puts the upstream release PIPEWIRE_VERSION (default 1.6.12, the latest checked) under it, builds
+# and installs the packages that are installed, as version <PIPEWIRE_VERSION>-1+zynthian1. Nothing is done when the
+# installed pipewire-jack is that release or newer and has the fix. Patches of ours still owed to a release live in
+# scripts/recipes/pipewire-patches/*.patch and are applied only when the source lacks them (none today: the one we
+# had, #5455's, is in every release from 1.6.10).
+#
+# Needs the deb-src line of the archive pipewire comes from.
+
+set -e
+
+PIPEWIRE_SH=${ZYNTHIAN_SYS_DIR:-/zynthian/zynthian-sys}/sbin/zynthian_pipewire.sh
+PIPEWIRE_VERSION=${PIPEWIRE_VERSION:-1.6.12}
+PATCH_DIR=$(dirname "$(readlink -f "$0")")/pipewire-patches
+URL=https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/$PIPEWIRE_VERSION/pipewire-$PIPEWIRE_VERSION.tar.gz
+
+installed=$(dpkg-query -W -f '${Version}' pipewire-jack 2>/dev/null || true)
+if [ -n "$installed" ] && "$PIPEWIRE_SH" jack-fix && dpkg --compare-versions "$installed" ge "$PIPEWIRE_VERSION"; then
+	echo "pipewire-jack $installed is $PIPEWIRE_VERSION or newer and has the jack_client_close fix"
+	exit 0
+fi
+
+# the archive's own pipewire source (its debian/ directory is the packaging we build on), whatever is installed now
+if ! apt-get source --print-uris pipewire 2>/dev/null | grep -q "\.dsc'"; then
+	echo "No source for pipewire: add the deb-src line of the archive it comes from, then apt-get update" >&2
+	exit 1
+fi
+
+apt-get -y build-dep pipewire
+
+build_dir=${ZYNTHIAN_SW_DIR:-/zynthian/zynthian-sw}/pipewire-jack-build
+rm -rf "$build_dir"
+mkdir -p "$build_dir"
+cd "$build_dir"
+apt-get source pipewire
+old=$(ls -d pipewire-*/ | head -1)
+mkdir new
+curl -fsSL "$URL" | tar -xzf - -C new --strip-components=1
+cp -a "${old}debian" new/debian
+cd new
+
+# Debian's own patches were written for the old release: keep one only when it still applies
+if [ -s debian/patches/series ]; then
+	: >debian/patches/series.new
+	while read -r p; do
+		[ -n "$p" ] || continue
+		if patch -p1 --dry-run -s <"debian/patches/$p" >/dev/null 2>&1; then echo "$p" >>debian/patches/series.new
+		else echo "dropped Debian patch $p: it does not apply to $PIPEWIRE_VERSION"; fi
+	done <debian/patches/series
+	mv debian/patches/series.new debian/patches/series
+fi
+# Debian's rules say -Dauto_features=enabled, so a feature the new release added, whose library trixie lacks (the
+# LDAC decoder, spandsp), would stop the build. Features the rules name themselves keep their setting; the rest are
+# built when their library is there and skipped when it is not.
+sed -i 's/-Dauto_features=enabled/-Dauto_features=auto/' debian/rules
+# our patches: only those the source does not have already (the reverse applies cleanly when it has them)
+for p in "$PATCH_DIR"/*.patch; do
+	[ -e "$p" ] || continue
+	if patch -p1 -R --dry-run -s <"$p" >/dev/null 2>&1; then echo "$(basename "$p") is already in $PIPEWIRE_VERSION"
+	else mkdir -p debian/patches && cp "$p" debian/patches/ && basename "$p" >>debian/patches/series; fi
+done
+{
+	echo "pipewire ($PIPEWIRE_VERSION-1+zynthian1) UNRELEASED; urgency=medium"
+	echo
+	echo "  * upstream release $PIPEWIRE_VERSION (has the jack_client_close fix, PipeWire #5455, 3aa4cf18f)"
+	echo
+	echo " -- Zynthian <info@zynthian.org>  $(date -R)"
+	echo
+	cat debian/changelog
+} >debian/changelog.new
+mv debian/changelog.new debian/changelog
+
+DEB_BUILD_OPTIONS="nocheck nodoc parallel=$(nproc)" dpkg-buildpackage -b -uc -us -d
+
+# the rebuilt packages that are installed, together: they depend on each other at the same version
+cd ..
+debs=()
+for deb in ./*.deb; do
+	pkg=$(dpkg-deb -f "$deb" Package)
+	if dpkg-query -W -f '${Status}' "$pkg" 2>/dev/null | grep -q "ok installed"; then
+		debs+=("$deb")
+	fi
+done
+apt-get install -y "${debs[@]}"
+
+"$PIPEWIRE_SH" jack-fix
+echo "pipewire-jack $(dpkg-query -W -f '${Version}' pipewire-jack) has the jack_client_close fix"
+cd /
+rm -rf "$build_dir"
