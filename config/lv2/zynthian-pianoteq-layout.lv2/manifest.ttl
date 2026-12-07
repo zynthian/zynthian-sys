@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Pau Aliagas <linuxnow@gmail.com>
+#
+# A layout for Pianoteq 9's parameters, as data: it names the plugin and points at the file that orders its
+# parameters the way Zynthian's Pianoteq engine does. It declares no plugin of its own, so a host that lists plugins
+# lists nothing more; a host that reads the plugin's data merges layout.ttl into it, provided it loads this bundle
+# before Modartt's (lilv takes a plugin's seeAlso files once). Modartt's bundle is not touched.
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://www.modartt.com/lv2/Pianoteq9>
+    rdfs:seeAlso <layout.ttl> .

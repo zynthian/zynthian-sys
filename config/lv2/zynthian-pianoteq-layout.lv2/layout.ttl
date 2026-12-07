@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Pau Aliagas <linuxnow@gmail.com>
+#
+# Pianoteq 9's parameters in the order Zynthian lists them: a contribution to Zynthian, data only. Modartt's own files
+# declare the parameters without lv2:displayPriority and are not touched; this one is read beside them, through the
+# plugin's rdfs:seeAlso in manifest.ttl, and adds one lv2:displayPriority to each parameter Zynthian's Pianoteq engine
+# names (zyngine/zynthian_engine_pianoteq.py, pt_ctrl_map), the first row the highest. A host that lists parameters
+# by lv2:displayPriority, highest first, and the rest after them (Zynthian's generic LV2 rule) opens with Volume,
+# Condition, Dynamics, Post Effect Gain and follows pt_ctrl_map to its end. The pages are the plugin's own pg:group of
+# each parameter, which this file does not change. pt_ctrl_map's output_mode names no Pianoteq 9 parameter and has no
+# line here.
+
+@prefix lv2:  <http://lv2plug.in/ns/lv2core#> .
+@prefix plug: <https://www.modartt.com/lv2/Pianoteq9:> .
+
+plug:volume lv2:displayPriority 104 .
+plug:condition lv2:displayPriority 103 .
+plug:dynamics lv2:displayPriority 102 .
+plug:post_effect_gain lv2:displayPriority 101 .
+plug:aftertouch lv2:displayPriority 100 .
+plug:diapason lv2:displayPriority 99 .
+plug:pitch_bend lv2:displayPriority 98 .
+plug:keyboard_range_switch lv2:displayPriority 97 .
+plug:mute lv2:displayPriority 96 .
+plug:damper_noise lv2:displayPriority 95 .
+plug:pedal_noise lv2:displayPriority 94 .
+plug:key_release_noise lv2:displayPriority 93 .
+plug:sustain_pedal lv2:displayPriority 92 .
+plug:sostenuto_pedal lv2:displayPriority 91 .
+plug:soft_pedal lv2:displayPriority 90 .
+plug:harmonic_pedal lv2:displayPriority 89 .
+plug:rattle_pedal lv2:displayPriority 88 .
+plug:lute_stop_pedal lv2:displayPriority 87 .
+plug:celeste_pedal lv2:displayPriority 86 .
+plug:mozart_rail lv2:displayPriority 85 .
+plug:super_sostenuto lv2:displayPriority 84 .
+plug:pinch_harmonic_pedal lv2:displayPriority 83 .
+plug:glissando_pedal lv2:displayPriority 82 .
+plug:reversed_sustain lv2:displayPriority 81 .
+plug:mic_1_mic_switch lv2:displayPriority 80 .
+plug:mic_1_bus_1_volume lv2:displayPriority 79 .
+plug:mic_1_bus_1_pan lv2:displayPriority 78 .
+plug:mic_2_mic_switch lv2:displayPriority 77 .
+plug:mic_2_bus_1_volume lv2:displayPriority 76 .
+plug:mic_2_bus_1_pan lv2:displayPriority 75 .
+plug:mic_3_mic_switch lv2:displayPriority 74 .
+plug:mic_3_bus_1_volume lv2:displayPriority 73 .
+plug:mic_3_bus_1_pan lv2:displayPriority 72 .
+plug:mic_4_mic_switch lv2:displayPriority 71 .
+plug:mic_4_bus_1_volume lv2:displayPriority 70 .
+plug:mic_4_bus_1_pan lv2:displayPriority 69 .
+plug:bounce_switch lv2:displayPriority 68 .
+plug:bounce_delay lv2:displayPriority 67 .
+plug:bounce_sync lv2:displayPriority 66 .
+plug:bounce_sync_speed lv2:displayPriority 65 .
+plug:bounce_velocity_sensitivity lv2:displayPriority 64 .
+plug:bounce_delay_loss lv2:displayPriority 63 .
+plug:bounce_velocity_loss lv2:displayPriority 62 .
+plug:bounce_humanization lv2:displayPriority 61 .
+plug:harpsichord_register_1 lv2:displayPriority 60 .
+plug:harpsichord_register_2 lv2:displayPriority 59 .
+plug:harpsichord_register_3 lv2:displayPriority 58 .
+plug:clavinet_low_mic lv2:displayPriority 57 .
+plug:clavinet_high_mic lv2:displayPriority 56 .
+plug:guitar_legato lv2:displayPriority 55 .
+plug:guitar_easy_fingering lv2:displayPriority 54 .
+plug:virtuosity lv2:displayPriority 53 .
+plug:fret lv2:displayPriority 52 .
+plug:guitar_body lv2:displayPriority 51 .
+plug:nfx_lfo_rate lv2:displayPriority 50 .
+plug:nfx_onset_duration lv2:displayPriority 49 .
+plug:nfx_lfo_shape lv2:displayPriority 48 .
+plug:nfx_lfo_skew lv2:displayPriority 47 .
+plug:nfx_lfo_phase lv2:displayPriority 46 .
+plug:nfx_lfo_phase_locked lv2:displayPriority 45 .
+plug:attack_envelope lv2:displayPriority 44 .
+plug:nfx_vibrato lv2:displayPriority 43 .
+plug:nfx_vibrato_offset lv2:displayPriority 42 .
+plug:nfx_tremolo_depth lv2:displayPriority 41 .
+plug:nfx_tremolo_phase lv2:displayPriority 40 .
+plug:reverb_switch lv2:displayPriority 39 .
+plug:reverb_duration lv2:displayPriority 38 .
+plug:reverb_mix lv2:displayPriority 37 .
+plug:room_dimensions lv2:displayPriority 36 .
+plug:reverb_pre_delay lv2:displayPriority 35 .
+plug:reverb_early_reflections lv2:displayPriority 34 .
+plug:reverb_tone lv2:displayPriority 33 .
+plug:limiter_switch lv2:displayPriority 32 .
+plug:limiter_sharpness lv2:displayPriority 31 .
+plug:limiter_threshold lv2:displayPriority 30 .
+plug:limiter_gain lv2:displayPriority 29 .
+plug:equalizer_switch lv2:displayPriority 28 .
+plug:effect_1_switch lv2:displayPriority 27 .
+plug:effect_2_switch lv2:displayPriority 26 .
+plug:effect_3_switch lv2:displayPriority 25 .
+plug:effect_1_param_1 lv2:displayPriority 24 .
+plug:effect_1_param_2 lv2:displayPriority 23 .
+plug:effect_1_param_3 lv2:displayPriority 22 .
+plug:effect_1_param_4 lv2:displayPriority 21 .
+plug:effect_1_param_5 lv2:displayPriority 20 .
+plug:effect_1_param_6 lv2:displayPriority 19 .
+plug:effect_1_param_7 lv2:displayPriority 18 .
+plug:effect_1_param_8 lv2:displayPriority 17 .
+plug:effect_2_param_1 lv2:displayPriority 16 .
+plug:effect_2_param_2 lv2:displayPriority 15 .
+plug:effect_2_param_3 lv2:displayPriority 14 .
+plug:effect_2_param_4 lv2:displayPriority 13 .
+plug:effect_2_param_5 lv2:displayPriority 12 .
+plug:effect_2_param_6 lv2:displayPriority 11 .
+plug:effect_2_param_7 lv2:displayPriority 10 .
+plug:effect_2_param_8 lv2:displayPriority 9 .
+plug:effect_3_param_1 lv2:displayPriority 8 .
+plug:effect_3_param_2 lv2:displayPriority 7 .
+plug:effect_3_param_3 lv2:displayPriority 6 .
+plug:effect_3_param_4 lv2:displayPriority 5 .
+plug:effect_3_param_5 lv2:displayPriority 4 .
+plug:effect_3_param_6 lv2:displayPriority 3 .
+plug:effect_3_param_7 lv2:displayPriority 2 .
+plug:effect_3_param_8 lv2:displayPriority 1 .

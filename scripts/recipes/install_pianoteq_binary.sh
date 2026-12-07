@@ -41,6 +41,12 @@ ln -s "$(find $bindir -type f -path "*/Pianoteq*" ! -name "*.*" -print -quit)" p
 # Delete old LV2 plugin
 rm -rf $ZYNTHIAN_PLUGINS_DIR/lv2/Pianoteq*.lv2
 
+# Zynthian's order for Pianoteq 9's LV2 parameters (the rows and order of the native engine's pt_ctrl_map), as data
+# beside Modartt's bundle, which stays as shipped: a bundle that names the plugin and declares none of its own, so no
+# menu lists anything more. plugin-hostd (the daemon's LV2_PATH holds Zynthian's directory) merges it into the plugin.
+rm -rf "$ZYNTHIAN_PLUGINS_DIR/lv2/zynthian-pianoteq-layout.lv2"
+cp -a "$ZYNTHIAN_SYS_DIR/config/lv2/zynthian-pianoteq-layout.lv2" "$ZYNTHIAN_PLUGINS_DIR/lv2/"
+
 # Check installation result:
 if [ -L "$ZYNTHIAN_SW_DIR/pianoteq/pianoteq" ]; then
 	echo "Pianoteq Installed Successfully!"
