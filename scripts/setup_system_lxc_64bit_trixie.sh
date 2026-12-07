@@ -173,6 +173,13 @@ mkdir "$ZYNTHIAN_SW_DIR/plugins"
 cd "$ZYNTHIAN_DIR"
 git clone -b "${ZYNTHIAN_SYS_BRANCH}" "${ZYNTHIAN_SYS_REPO}"
 
+# Zynthian Envars for this kit & zynthian-sys scripts on PATH, before anything is built:
+# zyncoder/build.sh reads the wiring layout and create_my_data_dirtree.sh is in zynthian-sys/scripts
+cp $ZYNTHIAN_SYS_DIR/config/zynthian_envars_LXC_x86_64.sh $ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh
+unset ZYNTHIAN_EXTENDED_ENVARS_DEFINED
+source $ZYNTHIAN_SYS_DIR/scripts/zynthian_envars_extended.sh
+export PATH=$PATH:$ZYNTHIAN_SYS_DIR/scripts:$ZYNTHIAN_SYS_DIR/sbin
+
 # Config "git pull" strategy globally
 # QUESTION: is this needed at all?
 #git config --global pull.rebase false
@@ -267,9 +274,6 @@ echo "" >> $ZYNTHIAN_DIR/build_info.txt
 echo "Timestamp: 2026-10-15"  >> $ZYNTHIAN_DIR/build_info.txt
 echo "" >> $ZYNTHIAN_DIR/build_info.txt
 echo "Built from Debian Trixie ($MACHINE_HW_NAME)" >> $ZYNTHIAN_DIR/build_info.txt
-
-# Configure Zynthian Envars
-cp $ZYNTHIAN_SYS_DIR/config/zynthian_envars_LXC_x86_64.sh $ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh 
 
 # Run configuration script
 $ZYNTHIAN_SYS_DIR/scripts/update_zynthian_data.sh
