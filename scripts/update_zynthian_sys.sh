@@ -170,6 +170,12 @@ ZYNTHIAN_UI_DIR_ESC=${ZYNTHIAN_UI_DIR//\//\\\/}
 ZYNTHIAN_SW_DIR_ESC=${ZYNTHIAN_SW_DIR//\//\\\/}
 BROWSEPY_ROOT_ESC=${BROWSEPY_ROOT//\//\\\/}
 
+# Escape a value for the replacement part of sed "s/.../VALUE/g": "/", "&" and "\"
+# are literal, but "\n" (and real line breaks) still give line breaks in config.txt.
+function sed_replacement_escape() {
+	printf '%s' "$1" | tr -d '\r' | sed -e ':a;N;$!ba;s/\n/\\n/g' | sed -e 's/\\/\\\\/g' -e 's/\\\\n/\\n/g' -e 's/[/&]/\\&/g'
+}
+
 JACKD_BIN_PATH_ESC=${JACKD_BIN_PATH//\//\\\/}
 JACKD_OPTIONS_ESC=${JACKD_OPTIONS//\//\\\/}
 ZYNTHIAN_CUSTOM_BOOT_CMDLINE=${ZYNTHIAN_CUSTOM_BOOT_CMDLINE//[$'\r\n']/ }
@@ -268,14 +274,14 @@ function configure_rbpi_boot() {
 		fi
 
 		echo "SOUNDCARD CONFIG => $SOUNDCARD_CONFIG"
-		sed -i -e "s/#SOUNDCARD_CONFIG#/$SOUNDCARD_CONFIG/g" "$BOOT_CONFIG_FPATH"
+		sed -i -e "s/#SOUNDCARD_CONFIG#/$(sed_replacement_escape "$SOUNDCARD_CONFIG")/g" "$BOOT_CONFIG_FPATH"
 
 		# Patch piscreen config
 		if [[ ( $DISPLAY_CONFIG == *"piscreen2r-notouch"* ) && ( $DISPLAY_CONFIG != *"piscreen2r-backlight"* ) ]]; then
 			DISPLAY_CONFIG=$DISPLAY_CONFIG"\ndtoverlay=piscreen2r-backlight"
 		fi
 		echo "DISPLAY CONFIG => $DISPLAY_CONFIG"
-		sed -i -e "s/#DISPLAY_CONFIG#/$DISPLAY_CONFIG/g" "$BOOT_CONFIG_FPATH"
+		sed -i -e "s/#DISPLAY_CONFIG#/$(sed_replacement_escape "$DISPLAY_CONFIG")/g" "$BOOT_CONFIG_FPATH"
 
 		# Configure the act-led dtoverlay if an EPDF hat has been detected => Added to custom config!
 		# This should be detected by zynthian_autoconfig.sh instead of epdf_detect.sh
@@ -291,7 +297,7 @@ function configure_rbpi_boot() {
 		fi
 
 		echo "CUSTOM CONFIG => $ZYNTHIAN_CUSTOM_CONFIG"
-		sed -i -e "s/#CUSTOM_CONFIG#/$ZYNTHIAN_CUSTOM_CONFIG/g" "$BOOT_CONFIG_FPATH"
+		sed -i -e "s/#CUSTOM_CONFIG#/$(sed_replacement_escape "$ZYNTHIAN_CUSTOM_CONFIG")/g" "$BOOT_CONFIG_FPATH"
 
 		echo "$cmdline" > "$CMDLINE_CONFIG_FPATH"
 	fi
