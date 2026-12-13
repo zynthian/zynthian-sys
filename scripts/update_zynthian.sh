@@ -242,7 +242,10 @@ if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 elif [[ $ZYNTHIAN_SYS_BRANCH == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zynthian-sys' frozen in tag release '$ZYNTHIAN_SYS_BRANCH'!"
 else
-	git pull | grep -q -v 'Already up.to.date.' && sys_changed=1
+	if ! git pull; then
+		echo "ERROR: Can't pull repository 'zynthian-sys'!"
+		update_errors+=("git pull zynthian-sys")
+	fi
 fi
 
 
