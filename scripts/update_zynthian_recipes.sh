@@ -241,11 +241,21 @@ if apply_patch "20260728.2"; then
 	$ZYNTHIAN_SYS_DIR/sbin/autoconfig_plymouth_theme.sh
 fi
 
+# Update Pianoteq trial (demo) older than 9.2.1. Nothing to do if Pianoteq isn't installed.
 if apply_patch "20260811.1"; then
-	ptq_version=$($ZYNTHIAN_SW_DIR/pianoteq/pianoteq --version | head -n 1)
-	ptq_version_parts=($ptq_version)
-	if [[ "${ptq_version_parts[2]}" == "Trial" && "${ptq_version_parts[4]}" < "9.2.1" ]]; then
-		$ZYNTHIAN_RECIPE_DIR/install_pianoteq_demo.sh
+	ptq_bin="$ZYNTHIAN_SW_DIR/pianoteq/pianoteq"
+	if [[ -x "$ptq_bin" ]]; then
+		ptq_version=$("$ptq_bin" --version 2> /dev/null | head -n 1 || true)
+		# e.g. "Pianoteq Stage Trial version 9.2.0/20250101 -- ..." (parsed as zynthian_engine_pianoteq does)
+		ptq_number=""
+		if [[ "$ptq_version" =~ version\ ([0-9.]+) ]]; then
+			ptq_number="${BASH_REMATCH[1]}"
+		fi
+		# Compare as versions ("10.0" isn't older than "9.2.1")
+		if [[ " ${ptq_version,,} " == *" trial "* && -n "$ptq_number" && "$ptq_number" != "9.2.1" &&
+			"$(printf "%s\n" "$ptq_number" "9.2.1" | sort -V | head -n 1)" == "$ptq_number" ]]; then
+			$ZYNTHIAN_RECIPE_DIR/install_pianoteq_demo.sh
+		fi
 	fi
 fi
 
