@@ -107,6 +107,10 @@ history -c && history -w
 
 clean_all_flags
 
+# Forget the stable tag-release migration state: it belongs to this device, not to
+# the image. Decided again on the first update (see migrate_to_stable_tag.sh).
+rm -f "${ZYNTHIAN_STABLE_MIGRATION_STATE:-/var/lib/zynthian/stable_tag_migration}"
+
 # Message
 echo "The system is going to halt. Extract the SD card and dump the image."
 sleep 3
