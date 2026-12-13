@@ -49,20 +49,19 @@ done
 # Removing user data files
 echo "Removing user data files..."
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/snapshots"/*
-rm -rf "$ZYNTHIAN_MY_DATA_DIR/preset_favorites"/*
+rm -rf "$ZYNTHIAN_MY_DATA_DIR/preset-favorites"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/capture"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/collections"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Audio/Tracks"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Samples/Loops"/*
-rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/One-Shot"/*
-rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Percussion"/*
+rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Samples/One-Shot"/*
+rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Samples/Percussion"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Midi/patterns"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Patterns"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/IRs"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Tuning"/*
 rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/Neural Models"/*
-rm -rf "$ZYNTHIAN_MY_DATA_DIR/files/IRs"/*
-mkdir "$ZYNTHIAN_MY_DATA_DIR/files/IRs/deconvolved"
+mkdir -p "$ZYNTHIAN_MY_DATA_DIR/files/IRs/deconvolved"
 
 # Copy default snapshots
 echo "Copying initial user data files..."
