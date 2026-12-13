@@ -39,9 +39,13 @@ branch=$(git branch | sed -n -e 's/^\* \(.*\)/\1/p')
 git checkout .
 git clean -f
 if [ "$RESET_ZYNTHIAN_REPOSITORIES" == "1" ]; then
-	git merge --abort
+	git merge --abort 2> /dev/null
 	git fetch
-	git reset --hard origin/$branch
+	if [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
+		git reset --hard "refs/tags/$branch"
+	else
+		git reset --hard "origin/$branch"
+	fi
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zynthian-data' frozen in tag release '$branch'!"
 else
