@@ -66,6 +66,6 @@ if os.path.isfile(input_envars_file):
 	except Exception as e:
 		print("ERROR: Input config file can't be removed! => \n{}".format(e))
 else:
-	print("Config input file '{}' doesn't exist.".format(update_envars_file))
+	print("Config input file '{}' doesn't exist.".format(input_envars_file))
 
 #--------------------------------------------------------------------
