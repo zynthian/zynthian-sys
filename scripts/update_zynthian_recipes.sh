@@ -82,6 +82,12 @@ force_skip_patches="0"
 # Last patch level considered. Saved at the end if higher than current_patchlevel.
 patchlevel="$current_patchlevel"
 
+# True if patch level $1 is lower than $2. Levels are "YYYYMMDD.N": compared as
+# versions, so "20261204.10" is higher than "20261204.9". An empty level is the lowest.
+function patchlevel_lt {
+	[[ "$1" != "$2" && "$(printf "%s\n" "$1" "$2" | sort -V | head -n 1)" == "$1" ]]
+}
+
 # Check if a patch must be applied. It sets "patchlevel", so the last patch level is saved at the end.
 #   $1: patch level
 #   $2: "all" => apply in all architectures. By default, patches are applied only if prebuilt_patches=1
@@ -92,7 +98,7 @@ function apply_patch {
 		return 1
 	fi
 	patchlevel="$1"
-	if [[ ! "$current_patchlevel" < "$patchlevel" ]]; then
+	if ! patchlevel_lt "$current_patchlevel" "$patchlevel"; then
 		return 1
 	fi
 	if [[ "${2:-}" != "all" && "$prebuilt_patches" != "1" ]]; then
@@ -438,7 +444,7 @@ fi
 # Save current patch level
 # -----------------------------------------------------------------------------
 
-if [[ "$current_patchlevel" < "$patchlevel" ]]; then
+if patchlevel_lt "$current_patchlevel" "$patchlevel"; then
 	echo "$patchlevel" > "$ZYNTHIAN_CONFIG_DIR/patchlevel.txt"
 else
 	echo "NO NEW PATCHES TO APPLY."
