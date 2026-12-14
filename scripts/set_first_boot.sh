@@ -10,9 +10,9 @@ if [[ "$1" != "-f" ]]; then
 	echo "This will delete all user data and restore the factory state."
 	echo "*************************************************************"
 	echo
-	read -p "Are you sure to reset the zynthian device?" -n 1 -r
+	read -p "Are you sure to reset the zynthian device? [y/N] " -n 1 -r
 	echo
-	if [[ $REPLY =~ ^[Nn]$ ]]; then
+	if [[ ! $REPLY =~ ^[Yy]$ ]]; then
 		echo "Factory reset cancelled!"
 		exit 0
 	fi
