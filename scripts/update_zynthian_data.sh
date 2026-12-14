@@ -29,6 +29,8 @@
 source "$ZYNTHIAN_SYS_DIR/scripts/zynthian_envars_extended.sh"
 source "$ZYNTHIAN_SYS_DIR/scripts/delayed_action_flags.sh"
 
+pull_errors=0
+
 #------------------------------------------------------------------------------
 # Pull from repositories ...
 #------------------------------------------------------------------------------
@@ -45,14 +47,14 @@ if [ "$RESET_ZYNTHIAN_REPOSITORIES" == "1" ]; then
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zynthian-data' frozen in tag release '$branch'!"
 else
-	git pull
+	git pull || pull_errors=$((pull_errors + 1))
 fi
 
 echo "Updating zynthian-packages..."
 cd "$ZYNTHIAN_DIR/zynthian-packages"
 git checkout .
 git clean -f
-git pull
+git pull || pull_errors=$((pull_errors + 1))
 
 #------------------------------------------------------------------------------
 # Fixing some paths & locations ...
@@ -435,3 +437,8 @@ done
 run_flag_actions
 
 #------------------------------------------------------------------------------
+
+if [[ $pull_errors -gt 0 ]]; then
+	echo "ERROR: Can't pull $pull_errors repositories!"
+	exit 1
+fi

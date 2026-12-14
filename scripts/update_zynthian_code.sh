@@ -28,6 +28,21 @@
 source "$ZYNTHIAN_SYS_DIR/scripts/zynthian_envars_extended.sh"
 source "$ZYNTHIAN_SYS_DIR/scripts/delayed_action_flags.sh"
 
+pull_errors=0
+
+# Pull the current directory's repository. Returns 0 if it changed.
+# A failed pull is reported and counted (the script then exits with an error).
+function git_pull_changed() {
+	local head
+	head=$(git rev-parse HEAD)
+	if ! git pull; then
+		echo "ERROR: Can't pull repository '$(basename "$PWD")'!"
+		pull_errors=$((pull_errors + 1))
+		return 1
+	fi
+	[[ "$(git rev-parse HEAD)" != "$head" ]]
+}
+
 #------------------------------------------------------------------------------
 # Pull from repositories ...
 #------------------------------------------------------------------------------
@@ -45,7 +60,7 @@ if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zyncoder' frozen in tag release '$branch'!"
 else
-	git pull | grep -q -v 'Already up.to.date.' && ui_changed=1
+	git_pull_changed && ui_changed=1
 fi
 ./build.sh
 
@@ -62,7 +77,7 @@ if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zynthian-ui' frozen in tag release '$branch'!"
 else
-	git pull | grep -q -v 'Already up.to.date.' && ui_changed=1
+	git_pull_changed && ui_changed=1
 fi
 find ./zynlibs -type f -name build.sh -exec {} \;
 
@@ -79,7 +94,7 @@ if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zynthian-webconf' frozen in tag release '$branch'!"
 else
-	git pull | grep -q -v 'Already up.to.date.' && webconf_changed=1
+	git_pull_changed && webconf_changed=1
 fi
 
 echo "Updating zynthian-help..."
@@ -95,7 +110,7 @@ if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
 elif [[ $branch == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zynthian-help' frozen in tag release '$branch'!"
 else
-	git pull | grep -q -v 'Already up.to.date.' && help_changed=1
+	git_pull_changed && help_changed=1
 fi
 
 cd $ZYNTHIAN_CONFIG_DIR/jalv
@@ -117,3 +132,7 @@ fi
 run_flag_actions
 
 #------------------------------------------------------------------------------
+
+if [[ $pull_errors -gt 0 ]]; then
+	exit 1
+fi
