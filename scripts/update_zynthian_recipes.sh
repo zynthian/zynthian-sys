@@ -368,6 +368,11 @@ if apply_patch "20261204.1" "all"; then
     $ZYNTHIAN_RECIPE_DIR/install_lv2_just_jalv.sh
 fi
 
+# Rebuild guitarix: Gx Tape Stereo crashed its host on the first block (fixed upstream, brummer10/guitarix#307)
+if apply_patch "20261214.1"; then
+	$ZYNTHIAN_RECIPE_DIR/install_guitarix.sh
+fi
+
 # -----------------------------------------------------------------------------
 # Template Patches
 # -----------------------------------------------------------------------------
