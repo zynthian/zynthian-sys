@@ -135,24 +135,30 @@ else
 	RBPI_AUDIO_DEVICE="Headphones"
 fi
 
-# Fix jackd parameters
-if [[ "$JACKD_OPTIONS" != *@(-X raw)* ]]; then
-  echo "Fixing jackd MIDI parameters ..."
-  echo "export JACKD_OPTIONS='$JACKD_OPTIONS -X raw'" >> /tmp/update_envars.sh
-  update_envars.py /tmp/update_envars.sh no_update_sys
-  source $ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh
-  set_reboot_flag
+# Fix jackd parameters: "-X raw" MIDI, "-s -S" before the driver, no "-t 2000".
+# Saved (and reboot required) only if they changed. The fixed options pass the
+# checks, so the reboot isn't requested again on the next update.
+jackd_options=" $JACKD_OPTIONS "
+if [[ "$jackd_options" != *" -X raw "* ]]; then
+  jackd_options="$jackd_options -X raw "
 fi
-if [[ "$JACKD_OPTIONS" != *@(-s -S)* ]]; then
-  echo "Fixing jackd latency parameters ..."
-  echo -e "export JACKD_OPTIONS=\"$JACKD_OPTIONS\"" | sed -e "s/-s/-s -S/" | sed -e "s/-S -r/-r/" >> /tmp/update_envars.sh
-  update_envars.py /tmp/update_envars.sh no_update_sys
-  source $ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh
-  set_reboot_flag
+if [[ "$jackd_options" != *" -s -S "* ]]; then
+  while [[ "$jackd_options" == *" -s "* ]]; do jackd_options=${jackd_options/ -s / }; done
+  while [[ "$jackd_options" == *" -S "* ]]; do jackd_options=${jackd_options/ -S / }; done
+  if [[ "$jackd_options" == *" -d "* ]]; then
+    jackd_options=${jackd_options/ -d / -s -S -d }
+  else
+    jackd_options=" -s -S$jackd_options"
+  fi
 fi
-if [[ "$JACKD_OPTIONS" = *@(-t 2000)* ]]; then
-  echo "Fixing jackd timeout parameter ..."
-  echo -e "export JACKD_OPTIONS=\"$JACKD_OPTIONS\"" | sed -e "s/-t 2000 //" >> /tmp/update_envars.sh
+while [[ "$jackd_options" == *" -t 2000 "* ]]; do jackd_options=${jackd_options/ -t 2000 / }; done
+function normalize_spaces() {
+  echo "$1" | sed -e "s/  */ /g" -e "s/^ //" -e "s/ $//"
+}
+jackd_options=$(normalize_spaces "$jackd_options")
+if [[ "$jackd_options" != "$(normalize_spaces "$JACKD_OPTIONS")" ]]; then
+  echo "Fixing jackd parameters: '$JACKD_OPTIONS' => '$jackd_options' ..."
+  echo "export JACKD_OPTIONS=\"$jackd_options\"" >> /tmp/update_envars.sh
   update_envars.py /tmp/update_envars.sh no_update_sys
   source $ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh
   set_reboot_flag
