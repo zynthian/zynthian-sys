@@ -1,5 +1,14 @@
 #!/bin/bash
 
+# The paths come from the zynthian environment. Refuse to run without it:
+# with empty variables, the "rm -rf" below would run on system directories.
+for name in ZYNTHIAN_DIR ZYNTHIAN_SYS_DIR ZYNTHIAN_DATA_DIR ZYNTHIAN_MY_DATA_DIR ZYNTHIAN_CONFIG_DIR; do
+	if [[ -z "${!name}" ]]; then
+		echo "ERROR: $name is not set. Run it from a zynthian shell (environment variables loaded)."
+		exit 1
+	fi
+done
+
 source "$ZYNTHIAN_SYS_DIR/scripts/delayed_action_flags.sh"
 
 if [[ "$1" != "-f" ]]; then
