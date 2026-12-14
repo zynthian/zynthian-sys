@@ -170,8 +170,15 @@ function run_reboot_flag_action_raw() {
 
 #------------------------------------------------------------------------------
 
-cmd=${1,,}
-opt=${2,,}
+# Command line arguments, only when run as a command. When sourced, the arguments
+# are the sourcing script's ones (e.g. "update_zynthian.sh --from X").
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+	cmd=${1,,}
+	opt=${2,,}
+else
+	cmd=""
+	opt=""
+fi
 
 if [[ "$cmd" == "set" ]]; then
 	if [[ "$opt" == "reboot" ]]; then
