@@ -58,6 +58,29 @@ fi
 # LDAC decoder, spandsp), would stop the build. Features the rules name themselves keep their setting; the rest are
 # built when their library is there and skipped when it is not.
 sed -i 's/-Dauto_features=enabled/-Dauto_features=auto/' debian/rules
+# ... except the ones the rules force on: PipeWire 1.6.12's libcamera plugin needs libcamera >= 0.6.0 and trixie has
+# 0.4.0 (meson stops with "found 0.4.0 but need >= 0.6.0"), so it is built only where the library is new enough
+sed -i 's/^LIBCAMERA=enabled/LIBCAMERA=auto/' debian/rules
+# A feature skipped above leaves its debian/*.install lines pointing at files that were not built (the libcamera
+# plugin, a glib schema the release moved), and dh_install stops on a missing file. Lines whose files were not built
+# are dropped, and said so; and files the new release installs that no package lists are reported, not fatal (the
+# packages that are installed here, pipewire, pipewire-jack and their libraries, are not affected by either).
+cat >debian/prune-install.sh <<'EOF'
+for f in debian/*.install; do
+	: >"$f.new"
+	while IFS= read -r line; do
+		src=${line%% *}
+		case "$line" in ''|'#'*|*'$'*) echo "$line" >>"$f.new"; continue ;; esac
+		# shellcheck disable=SC2086
+		if ls -d debian/tmp/$src ./$src 2>/dev/null | grep -q .; then echo "$line" >>"$f.new"
+		else echo "not built, dropped from $f: $line"; fi
+	done <"$f"
+	mv "$f.new" "$f"
+done
+EOF
+printf 'override_dh_install:\n\tsh debian/prune-install.sh\n\tdh_install\n\noverride_dh_missing:\n\tdh_missing --list-missing\n' >>debian/rules
+# Debian's symbols files are for the old release: a new release adds symbols, and -c4 turns that into an error.
+sed -i 's/-- -c4/-- -c0/' debian/rules
 # our patches: only those the source does not have already (the reverse applies cleanly when it has them)
 for p in "$PATCH_DIR"/*.patch; do
 	[ -e "$p" ] || continue
