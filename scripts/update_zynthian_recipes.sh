@@ -325,14 +325,14 @@ if apply_patch "20261028.1"; then
 fi
 
 # Install websocket-server library for python
-if apply_patch "20261111.1" all; then
+if apply_patch "20261111.1" "all"; then
 	pip3 install websocket-server
 fi
 
 # Patch "20261120.1" (force to tag-release) is now done before all patches (see above)
 
 # Replace the aubionotes service with the audio to MIDI converter (zynthian-ui global processor)
-if apply_patch "20261127.2" all; then
+if apply_patch "20261127.2" "all"; then
 	systemctl stop aubionotes 2> /dev/null || true
 	systemctl disable aubionotes 2> /dev/null || true
 	rm -f /etc/systemd/system/aubionotes.service
@@ -356,7 +356,7 @@ fi
 
 # Debian has priority over the KXStudio PPAs (Ubuntu builds, some with dependencies missing in trixie).
 # Installed KXStudio packages are kept (priority < 1000 => no downgrade).
-if apply_patch "20261129.1" all; then
+if apply_patch "20261129.1" "all"; then
 	cat > /etc/apt/preferences.d/zynthian-kxstudio <<-EOF
 	Package: *
 	Pin: release o=LP-PPA-kxstudio-debian-*
@@ -373,6 +373,23 @@ fi
 if apply_patch "20261204.1" "all"; then
     $ZYNTHIAN_RECIPE_DIR/install_lv2_just_jalv.sh
 fi
+
+# Update dexed.lv2
+if apply_patch "20261215.1"; then
+    $ZYNTHIAN_RECIPE_DIR/install_dexed_prebuilt.sh
+fi
+
+# Update samplv1.lv2
+if apply_patch "20261215.2"; then
+	$ZYNTHIAN_RECIPE_DIR/install_samplv1_prebuilt.sh
+	apt-get -y remove "samplv1-lv2"
+fi
+
+# Update guitarix plugins
+if apply_patch "20261215.3"; then
+    $ZYNTHIAN_RECIPE_DIR/install_guitarix_prebuilt.sh
+fi
+
 
 # -----------------------------------------------------------------------------
 # Template Patches

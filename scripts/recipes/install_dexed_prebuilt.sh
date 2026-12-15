@@ -6,7 +6,7 @@ cd $ZYNTHIAN_PLUGINS_DIR
 
 wget "$BASE_URL_DOWNLOAD/dexed.tar.xz"
 tar xfv "dexed.tar.xz"
-rm -f "dexed.lv2.tar.xz"
+rm -f "dexed.tar.xz"
 
 rm -rf "lv2/dexed.lv2"
 mv "dexed/dexed.lv2" "lv2"
