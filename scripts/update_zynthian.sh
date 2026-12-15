@@ -96,7 +96,7 @@ if [[ "$ZYNTHIAN_UPDATE_DETACHED" != "1" && -d /run/systemd/system ]] && command
 	# sourced scripts skip their setup: the unit must detect hardware, enter the venv, etc.
 	env_args=()
 	for name in $(compgen -e); do
-		if [[ ( "$name" == ZYNTHIAN_* && "$name" != "ZYNTHIAN_FLAG_MASTER" && "$name" != "ZYNTHIAN_EXTENDED_ENVARS_DEFINED" ) || "$name" == "PATH" || "$name" == "HOME" || "$name" == "LANG" || "$name" == "FRAMEBUFFER" || "$name" == "VIRTUALIZATION" ]]; then
+		if [[ ( "$name" == ZYNTHIAN_* && "$name" != "ZYNTHIAN_FLAG_MASTER" && "$name" != "ZYNTHIAN_EXTENDED_ENVARS_DEFINED" ) || "$name" == "RESET_ZYNTHIAN_REPOSITORIES" || "$name" == "PATH" || "$name" == "HOME" || "$name" == "LANG" || "$name" == "FRAMEBUFFER" || "$name" == "VIRTUALIZATION" ]]; then
 			env_args+=("--setenv=$name=${!name}")
 		fi
 	done
@@ -236,9 +236,13 @@ echo "Updating zynthian-sys ($ZYNTHIAN_SYS_BRANCH)..."
 git checkout .
 git clean -f
 if [ "${RESET_ZYNTHIAN_REPOSITORIES:-}" == "1" ]; then
-	git merge --abort
+	git merge --abort 2> /dev/null || true
 	git fetch
-	git reset --hard origin/$ZYNTHIAN_SYS_BRANCH
+	if [[ $ZYNTHIAN_SYS_BRANCH == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
+		git reset --hard "refs/tags/$ZYNTHIAN_SYS_BRANCH"
+	else
+		git reset --hard "origin/$ZYNTHIAN_SYS_BRANCH"
+	fi
 elif [[ $ZYNTHIAN_SYS_BRANCH == $ZYNTHIAN_STABLE_BRANCH-* ]]; then
 	echo -e "Repository 'zynthian-sys' frozen in tag release '$ZYNTHIAN_SYS_BRANCH'!"
 else
