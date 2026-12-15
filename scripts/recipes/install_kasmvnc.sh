@@ -29,3 +29,6 @@ fi
 # Session startup: UI alone on display :0, standard X session (xfwm4 + panel, processor GUIs) on :1
 mkdir -p /root/.vnc
 cp -a $ZYNTHIAN_SYS_DIR/etc/kasmvnc/xstartup /root/.vnc/xstartup
+# The xstartup above is the desktop choice: without this marker kasmvncserver asks which desktop to run (select-de.sh)
+# on its first start and, with no terminal to answer, stops, so display :0 never comes up.
+touch /root/.vnc/.de-was-selected
