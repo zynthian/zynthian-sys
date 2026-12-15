@@ -47,7 +47,7 @@ infamous-plugins invada-studio-plugins-lv2 juced-plugins-lv2 juce-opl-lv2 \
 lsp-plugins lufsmeter-lv2 luftikus-lv2 lv2vocoder \
 mod-cv-plugins mod-distortion mod-pitchshifter mod-utilities moony.lv2 noise-repellent \
 obxd-lv2 oxefmsynth padthv1-lv2 pitcheddelay-lv2 pizmidi-plugins regrader rubberband-lv2 \
-safe-plugins samplv1-lv2 shiro-plugins synthv1-lv2 sorcer surge \
+safe-plugins shiro-plugins synthv1-lv2 sorcer surge \
 temper-lv2 tal-plugins-lv2 tap-lv2 teragonaudio-plugins-lv2 vitalium-lv2 \
 wolf-shaper wolf-spectrum wolpertinger-lv2 zam-plugins zlfo
 
@@ -64,6 +64,7 @@ wolf-shaper wolf-spectrum wolpertinger-lv2 zam-plugins zlfo
 
 #$ZYNTHIAN_RECIPE_DIR/install_fluidsynth.sh
 $ZYNTHIAN_RECIPE_DIR/install_fluidplug.sh
+$ZYNTHIAN_RECIPE_DIR/install_samplv1_lv2.sh
 #$ZYNTHIAN_RECIPE_DIR/install_mod-setbfree.sh
 #$ZYNTHIAN_RECIPE_DIR/install_zynaddsubfx.sh
 #$ZYNTHIAN_RECIPE_DIR/install_linuxsampler.sh
