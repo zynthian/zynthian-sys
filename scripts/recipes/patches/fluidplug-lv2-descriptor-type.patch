@@ -1,0 +1,19 @@
+FluidPlug: lv2_instantiate takes const LV2_Descriptor*, the type LV2_Descriptor.instantiate declares.
+
+LV2 1.18 renamed the struct tag from _LV2_Descriptor to LV2_Descriptor, so the old spelling is an
+incompatible pointer type, and gcc 14 (Debian trixie) makes that an error: FluidPlug.so is never built.
+The typedef name is valid under every LV2 version.
+
+diff --git a/source/FluidPlug.c b/source/FluidPlug.c
+index f840d93..d152195 100644
+--- a/source/FluidPlug.c
++++ b/source/FluidPlug.c
+@@ -63,7 +63,7 @@ typedef enum {
+     kPortProgram,
+ } FluidSynthPluginPorts;
+ 
+-static LV2_Handle lv2_instantiate(const struct _LV2_Descriptor* descriptor, double sampleRate, const char* bundlePath, const LV2_Feature* const* features)
++static LV2_Handle lv2_instantiate(const LV2_Descriptor* descriptor, double sampleRate, const char* bundlePath, const LV2_Feature* const* features)
+ {
+     const LV2_URID_Map* uridMap = NULL;
+ 
