@@ -27,7 +27,7 @@
 #------------------------------------------------------------------------------
 
 # Set the default zynthian password
-"opensynth"
+echo "root:opensynth" | chpasswd
 
 #------------------------------------------------------------------------------
 # Load Environment Variables
