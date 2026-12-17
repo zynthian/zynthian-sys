@@ -98,6 +98,15 @@ done
 } >debian/changelog.new
 mv debian/changelog.new debian/changelog
 
+# A Zynthian has its own lilv in /usr/local, in front of Debian's, and no package owns it: dpkg-shlibdeps finds it
+# under the LV2 filter-graph plugin and stops the build ("no dependency information found"). The packages other
+# than pipewire-jack are built with that check relaxed; their dependencies stay those of the installed ones.
+sed -i 's/^\t\t--remaining-packages \\$/\t\t--remaining-packages --dpkg-shlibdeps-params=--ignore-missing-info \\/' debian/rules
+grep -q -e '--remaining-packages --dpkg-shlibdeps-params=--ignore-missing-info' debian/rules || {
+	echo "debian/rules of pipewire has no 'dh_shlibdeps --remaining-packages' line to relax" >&2
+	exit 1
+}
+
 DEB_BUILD_OPTIONS="nocheck nodoc parallel=$(nproc)" dpkg-buildpackage -b -uc -us -d
 
 # the rebuilt packages that are installed, together: they depend on each other at the same version
