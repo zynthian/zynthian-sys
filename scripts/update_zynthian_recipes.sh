@@ -371,12 +371,12 @@ fi
 
 # Update jalv to support -p option
 if apply_patch "20261204.1" "all"; then
-    $ZYNTHIAN_RECIPE_DIR/install_lv2_just_jalv.sh
+	$ZYNTHIAN_RECIPE_DIR/install_lv2_just_jalv.sh
 fi
 
 # Update dexed.lv2
 if apply_patch "20261215.1"; then
-    $ZYNTHIAN_RECIPE_DIR/install_dexed_prebuilt.sh
+	$ZYNTHIAN_RECIPE_DIR/install_dexed_prebuilt.sh
 fi
 
 # Update samplv1.lv2
@@ -387,7 +387,12 @@ fi
 
 # Update guitarix plugins
 if apply_patch "20261215.3"; then
-    $ZYNTHIAN_RECIPE_DIR/install_guitarix_prebuilt.sh
+	$ZYNTHIAN_RECIPE_DIR/install_guitarix_prebuilt.sh
+fi
+
+# Remove Intel & Nvidia firmware, not used in RBPi
+if apply_patch "20261217.1"; then
+	apt-get -y remove firmware-intel-misc firmware-intel-graphics firmware-nvidia-graphics
 fi
 
 

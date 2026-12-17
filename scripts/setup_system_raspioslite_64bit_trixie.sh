@@ -121,8 +121,7 @@ apt-get -y remove --purge triggerhappy logrotate dphys-swapfile bluez
 apt-get -y install systemd avahi-daemon usbutils udisks2 udevil exfatprogs \
 xinit xserver-xorg-video-fbdev x11-xserver-utils xinput libgl1-mesa-dri tigervnc-standalone-server \
 xfwm4 xfce4-panel xdotool cpufrequtils wpasupplicant wireless-tools iw dnsmasq \
-firmware-brcm80211 firmware-misc-nonfree firmware-intel-graphics firmware-intel-misc \
-firmware-atheros firmware-libertas firmware-mediatek firmware-nvidia-graphics firmware-realtek \
+firmware-brcm80211 firmware-misc-nonfree firmware-atheros firmware-libertas firmware-mediatek firmware-realtek \
 shiki-colors-xfwm-theme fonts-freefont-ttf x11vnc xserver-xorg-input-evdev \
 flite espeak-ng sox plymouth plymouth-themes openssh-server network-manager \
 wiringpi gldriver-test
@@ -133,7 +132,7 @@ wiringpi gldriver-test
 
 # CLI Tools
 apt-get -y install psmisc tree joe nano vim p7zip-full i2c-tools ddcutil evtest libts-bin \
-fbi scrot mpg123  mplayer xloadimage imagemagick fbcat abcmidi ffmpeg qjackctl mediainfo \
+fbi scrot mpg123 mplayer xloadimage imagemagick fbcat abcmidi ffmpeg qjackctl mediainfo \
 xterm gpiod xfce4-terminal tigervnc-tools rsync unzip
 
 #------------------------------------------------
