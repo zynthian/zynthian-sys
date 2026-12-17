@@ -102,6 +102,8 @@ wp=$root/etc/wireplumber/wireplumber.conf.d/10-zynthian.conf
 check "jackd's -d hw:M2 is the one card enabled (card 2)" grep -q 'api.alsa.card = "2"' "$wp"
 check "every other card disabled (HDMI and the rest)" grep -q '{ device.name = "~alsa_card.\*" } ] actions = { update-props = { device.disabled = true } }' "$wp"
 check "jackd's -p and -n are the ALSA period and periods" grep -q 'api.alsa.period-size = 128, api.alsa.period-num = 3' "$wp"
+# WirePlumber on the system bus cannot own org.freedesktop.ReserveDevice1.AudioN: with reservation on, the card never appears
+check "no device reservation (WirePlumber 0.5 reads the profile feature)" grep -q 'monitor.alsa.reserve-device = disabled' "$wp"
 
 PATH=$bin:$PATH ZYNTHIAN_PIPEWIRE_ROOT=$root JACKD_OPTIONS="-P 70 -s -S -d dummy -r 48000 -p 256" "$SCRIPT" config 2>"$w/err"
 check "the dummy driver: 48000/256, no card enabled, and it says so" \

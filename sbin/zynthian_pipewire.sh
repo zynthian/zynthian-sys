@@ -135,7 +135,10 @@ write_config() {
 		]
 		monitor.alsa.properties = { alsa.reserve = false }
 		monitor.bluez.enabled = false
-		wireplumber.profiles = { main = { monitor.libcamera = disabled, monitor.v4l2 = disabled } }
+		# no device reservation: on the system bus WirePlumber cannot own org.freedesktop.ReserveDevice1.AudioN, and then
+		# never creates the card (WirePlumber 0.5 reads this feature, not alsa.reserve)
+		wireplumber.profiles = { main = { monitor.libcamera = disabled, monitor.v4l2 = disabled,
+		                                 monitor.alsa.reserve-device = disabled } }
 	EOF
 	[ -n "$card" ] || echo "zynthian_pipewire: no ALSA card '$DEVICE' (JACKD_OPTIONS): PipeWire runs without a device" >&2
 }
