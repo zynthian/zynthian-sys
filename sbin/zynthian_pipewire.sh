@@ -89,14 +89,37 @@ card_index() {
 	esac
 }
 
+# the card's rates as "MIN MAX", asked of the card itself; nothing when it cannot be asked (busy, no aplay)
+card_rates() {
+	local tool line
+	for tool in aplay arecord; do
+		line=$(timeout 5 "$tool" -D "hw:$1" --dump-hw-params -d 1 /dev/zero 2>&1 | sed -n 's/^RATE: *//p' | head -n 1)
+		line=$(echo "$line" | tr -d '[]()')
+		# shellcheck disable=SC2086
+		set -- "$1" $line
+		if [[ "${2:-}" =~ ^[0-9]+$ ]] && [[ "${!#}" =~ ^[0-9]+$ ]]; then
+			echo "$2 ${!#}"
+			return 0
+		fi
+	done
+}
+
 write_config() {
 	if [ -z "$JACKD_OPTIONS" ] && [ -f "$ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh" ]; then
 		# shellcheck source=/dev/null
 		source "$ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh"
 	fi
 	parse_jackd_options
-	local card
+	local card rates
 	card=$(card_index "$DEVICE")
+	# jackd refuses to start at a rate the card lacks; PipeWire would report the forced rate and run the card at another
+	if [ -n "$card" ]; then
+		rates=$(card_rates "$card")
+		if [ -n "$rates" ] && { [ "$RATE" -lt "${rates% *}" ] || [ "$RATE" -gt "${rates#* }" ]; }; then
+			echo "zynthian_pipewire: card '$DEVICE' has no rate $RATE (JACKD_OPTIONS -r): it has ${rates% *} to ${rates#* } Hz; PipeWire is not started at a rate the card would not run at" >&2
+			return 1
+		fi
+	fi
 	mkdir -p "${PW_CONF%/*}" "${PW_CONF_D%/*}" "${JACK_CONF_D%/*}" "${WP_CONF_D%/*}"
 	# PipeWire's own configuration, at jackd's real-time priority
 	sed -e "s/rt\.prio *= *[0-9]*/rt.prio = $PRIO/" "$ROOT/usr/share/pipewire/pipewire.conf" >"$PW_CONF"

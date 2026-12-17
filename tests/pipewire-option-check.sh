@@ -47,6 +47,14 @@ cat >"$bin/dpkg" <<'STUB'
 #!/bin/sh
 [ "$1" = --compare-versions ] && [ "$3" = ge ] && [ "$(printf '%s\n%s\n' "$2" "$4" | sort -V | head -1)" = "$4" ]
 STUB
+# the card answers its rates ($CARD_RATES, as aplay --dump-hw-params prints them), or is busy
+cat >"$bin/aplay" <<'STUB'
+#!/bin/sh
+[ "$CARD_RATES" = busy ] && { echo "aplay: main:831: audio open error: Device or resource busy" >&2; exit 1; }
+printf 'HW Params of device "%s":\n--------------------\nCHANNELS: 2\nRATE: %s\nPERIOD_TIME: (20 743039)\n' "$2" "${CARD_RATES:-[44100 192000]}" >&2
+exit 1
+STUB
+cp "$bin/aplay" "$bin/arecord"
 chmod +x "$bin"/*
 
 run() {
@@ -104,6 +112,19 @@ check "every other card disabled (HDMI and the rest)" grep -q '{ device.name = "
 check "jackd's -p and -n are the ALSA period and periods" grep -q 'api.alsa.period-size = 128, api.alsa.period-num = 3' "$wp"
 # WirePlumber on the system bus cannot own org.freedesktop.ReserveDevice1.AudioN: with reservation on, the card never appears
 check "no device reservation (WirePlumber 0.5 reads the profile feature)" grep -q 'monitor.alsa.reserve-device = disabled' "$wp"
+
+# jackd refuses a rate the card lacks; PipeWire would report it and run the card at another (#86)
+written=$(cat "$pw" "$wp")
+CARD_RATES="[5512 48000]" run config 2>"$w/err"
+rc=$?
+check "config refuses a rate above the card's, and says what the card has" \
+	eval '[ $rc -ne 0 ] && grep -q "card .M2. has no rate 96000 (JACKD_OPTIONS -r): it has 5512 to 48000 Hz" "$w/err"'
+check "that refused config writes nothing" test "$(cat "$pw" "$wp")" = "$written"
+CARD_RATES="(176400 192000)" run config 2>/dev/null
+rc=$?
+check "config refuses a rate below the card's" test $rc -ne 0
+CARD_RATES=96000 check "a card with the one rate asked for is taken" quiet run config
+CARD_RATES=busy check "a card that cannot be asked (busy) is taken as before" quiet run config
 
 PATH=$bin:$PATH ZYNTHIAN_PIPEWIRE_ROOT=$root JACKD_OPTIONS="-P 70 -s -S -d dummy -r 48000 -p 256" "$SCRIPT" config 2>"$w/err"
 check "the dummy driver: 48000/256, no card enabled, and it says so" \
