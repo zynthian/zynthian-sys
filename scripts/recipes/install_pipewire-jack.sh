@@ -10,7 +10,8 @@
 # scripts/recipes/pipewire-patches/*.patch and are applied only when the source lacks them (none today: the one we
 # had, #5455's, is in every release from 1.6.10).
 #
-# Needs the deb-src line of the archive pipewire comes from.
+# Needs the deb-src line of the archive pipewire comes from. On Raspberry Pi OS it is in
+# /etc/apt/sources.list.d/raspi.list, commented out: uncomment it, then apt-get update.
 
 set -e
 
@@ -28,6 +29,11 @@ fi
 # the archive's own pipewire source (its debian/ directory is the packaging we build on), whatever is installed now
 if ! apt-get source --print-uris pipewire 2>/dev/null | grep -q "\.dsc'"; then
 	echo "No source for pipewire: add the deb-src line of the archive it comes from, then apt-get update" >&2
+	# Raspberry Pi OS ships that line commented out (/etc/apt/sources.list.d/raspi.list): say where it is.
+	# The archive is the first one apt-cache policy lists ("500 http://archive.raspberrypi.com/debian trixie/main ...")
+	read -r origin suite < <(apt-cache policy pipewire | sed -n 's|^ *[0-9]\+ \(https\?://[^ ]*\) \([^/ ]*\).*|\1 \2|p' | head -n 1) || true
+	[ -n "$origin" ] && grep -Hn '^#[[:space:]]*deb-src' /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null |
+		grep -F "${origin%/}" | grep -F " $suite " | sed 's/^/  it is there, commented out: /' >&2
 	exit 1
 fi
 
