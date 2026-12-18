@@ -96,6 +96,9 @@ export ZYNTHIAN_MODHOST_BACKEND="jack_load"
 export ZYNTHIAN_PLUGIN_ENGINE="jalv"
 # The command port of the plugin-hostd the UI engine runs (mod-host keeps 5555 for MOD-UI)
 export ZYNTHIAN_PLUGIN_HOSTD_PORT="5570"
+# MIDI 2.0 for the plugins of that daemon: 0 (stock: notes arrive on a JACK MIDI port) or alsa (each plugin reads its
+# notes from its own ALSA sequencer port as MIDI 2.0; needs omx-clap-host 0.42.0 or later)
+export ZYNTHIAN_PLUGIN_HOSTD_MIDI2="0"
 
 # Directory Paths
 export ZYNTHIAN_DIR="/zynthian"

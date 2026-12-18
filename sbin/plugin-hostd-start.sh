@@ -26,6 +26,15 @@
 # READY_TIMEOUT; once the daemon has printed anything after it, READY_TIMEOUT
 # more seconds. A daemon that says nothing is still given up at READY_TIMEOUT.
 # The failure message quotes the last line of the log.
+#
+# ZYNTHIAN_PLUGIN_HOSTD_MIDI2 (0, the default, or alsa) makes the daemon of the
+# UI's own engine (the port ZYNTHIAN_PLUGIN_HOSTD_PORT names) read each hosted
+# plugin's notes from the ALSA sequencer as MIDI 2.0 (UMP) instead of from a JACK
+# MIDI port: the script puts OMX_CLAP_UMP_INPUT=alsa in the daemon's
+# environment, which its workers inherit. The value comes from the environment,
+# else from zynthian_envars.sh. It is left off, with a line on stderr, when the
+# installed omx-clap-host has no --ump-input. MOD-UI's daemon is never given it:
+# a pedalboard's plugins keep their JACK midi_in.
 #******************************************************************************
 
 ZYNTHIAN_CONFIG_DIR=${ZYNTHIAN_CONFIG_DIR:-/zynthian/config}
@@ -69,8 +78,26 @@ declared_ready_line() {
 	}
 }
 
+# The setting, from the environment, else from zynthian_envars.sh
+midi2_setting() {
+	local value=$ZYNTHIAN_PLUGIN_HOSTD_MIDI2
+	if [ -z "$value" ] && [ -f "$ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh" ]; then
+		value=$(sed -n 's/^export ZYNTHIAN_PLUGIN_HOSTD_MIDI2=["'\'']\{0,1\}\([^"'\'']*\).*/\1/p' \
+			"$ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh" | tail -n 1)
+	fi
+	echo "${value:-0}"
+}
+# Whether the worker the daemon runs knows --ump-input (omx-clap 0.42.0 on)
+worker_reads_ump() {
+	local host
+	host=$(sed -n 's/^clap_host[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*/\1/p' "$PHD_CONF" | tail -n 1)
+	"${host:-omx-clap-host}" --help 2>&1 | grep -q -- '--ump-input'
+}
 if [ -n "$(phd_pids)" ]; then
 	echo "plugin-hostd is already running on port $PORT" >&2
+	if [ "$PORT" = "${ZYNTHIAN_PLUGIN_HOSTD_PORT:-5570}" ] && [ "$(midi2_setting)" = alsa ]; then
+		echo "ZYNTHIAN_PLUGIN_HOSTD_MIDI2 applies at its next start" >&2
+	fi
 	exit 0
 fi
 if listening "$PORT"; then
@@ -82,6 +109,21 @@ if [ ! -f "$PHD_CONF" ]; then
 	cp "$PHD_CONF_DEFAULT" "$PHD_CONF" || exit 1
 fi
 ready_line=$(declared_ready_line) || exit 1
+
+if [ "$PORT" = "${ZYNTHIAN_PLUGIN_HOSTD_PORT:-5570}" ]; then
+	case "$(midi2_setting)" in
+		0 | off | "") ;;
+		alsa)
+			if worker_reads_ump; then
+				export OMX_CLAP_UMP_INPUT=alsa
+				echo "MIDI 2.0: the daemon reads each plugin's notes from the ALSA sequencer (ZYNTHIAN_PLUGIN_HOSTD_MIDI2=alsa)" >&2
+			else
+				echo "MIDI 2.0 is not turned on: omx-clap-host has no --ump-input (omx-clap 0.42.0 or later has it)" >&2
+			fi
+			;;
+		*) echo "ZYNTHIAN_PLUGIN_HOSTD_MIDI2 '$(midi2_setting)' is not turned on: 0 or alsa" >&2 ;;
+	esac
+fi
 
 # The generators plugin-hostd runs for a plugin no description holds (omx-modgui-sync and the others, --only
 # <bundle>) write where every other sync on this image does: the generated bundles' folder, not /usr/local/lib/lv2,
