@@ -98,6 +98,11 @@ check "on the runtime directory a client of a system unit finds" grep -q '^Envir
 check "pipewire-jack's libjack first, before the architecture's own ld.so.conf.d file" \
 	test "$(cat "$root/etc/ld.so.conf.d/00-zynthian-pipewire-jack.conf")" = "$w/pwjack"
 check "ldconfig and daemon-reload ran" test "$(grep -c -e '^ldconfig$' -e '^systemctl daemon-reload$' "$w/calls")" = 2
+# PipeWire bridges ALSA MIDI itself (Midi-Bridge:); a2jmidid would add a second JACK port for the ALSA ports it exports,
+# and zynautoconnect wires both, so a note arrives twice
+a2j=$root/etc/systemd/system/a2jmidid.service.d/zynthian-pipewire.conf
+check "a2jmidid does not start while jack2.service runs PipeWire" \
+	grep -q '^ConditionPathExists=!/etc/systemd/system/jack2.service.d/zynthian-pipewire.conf$' "$a2j"
 check "a login's own PipeWire is masked" grep -q '^systemctl --global mask pipewire.socket pipewire.service wireplumber.service' "$w/calls"
 
 pw=$root/etc/pipewire/zynthian.conf.d/10-zynthian.conf
@@ -131,7 +136,8 @@ check "the dummy driver: 48000/256, no card enabled, and it says so" \
 	eval 'grep -q "force-quantum = 256$" "$pw" && grep -q "api.alsa.card = \"none\"" "$wp" && grep -q "no ALSA card" "$w/err"'
 
 : >"$w/calls"
-check "disable" quiet run disable
+check "disable" eval 'run disable >"$w/out"'
+check "disable says to start a2jmidid again" grep -q "systemctl restart jack2 a2jmidid zynthian" "$w/out"
 check "then the server is jack2 again" test "$(run status)" = jack2
 after=$(tree)
 check "disable gives the tree back exactly" test "$after" = "$before"

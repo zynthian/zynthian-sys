@@ -13,9 +13,11 @@
 # JACKD_OPTIONS stays the one audio setting (webconf's audio page edits it): its
 # priority (-P), device (-d hw:CARD), rate (-r), period (-p) and periods (-n)
 # become PipeWire's, rewritten at every start of jack2.service. Every unit that
-# needs jack2.service (zynthian, mod-host, a2jmidid, ...) gets PipeWire through
-# it unchanged, and JACK clients get pipewire-jack's libjack through
-# ld.so.conf.d. The ports keep their jack2 names (system:playback_N).
+# needs jack2.service (zynthian, mod-host, ...) gets PipeWire through it
+# unchanged, and JACK clients get pipewire-jack's libjack through ld.so.conf.d.
+# The ports keep their jack2 names (system:playback_N). a2jmidid does not start:
+# PipeWire bridges ALSA MIDI itself (Midi-Bridge:), and with both, an ALSA port
+# a2jmidid exports has two JACK ports, both wired, so its notes arrive twice.
 #
 # Needs: pipewire, pipewire-jack and wireplumber (Debian packages), pipewire-jack
 # with upstream's jack_client_close fix (PipeWire #5455: since 1.3.81 closing a
@@ -49,6 +51,7 @@ ZYNTHIAN_CONFIG_DIR=${ZYNTHIAN_CONFIG_DIR:-/zynthian/config}
 
 PW_JACK_DIR=${PW_JACK_DIR:-$(ls -d /usr/lib/*/pipewire-0.3/jack 2>/dev/null | head -1)}
 DROPIN=$ROOT/etc/systemd/system/jack2.service.d/zynthian-pipewire.conf
+A2J_DROPIN=$ROOT/etc/systemd/system/a2jmidid.service.d/zynthian-pipewire.conf
 # sorted before the architecture's own file (aarch64-linux-gnu.conf), so pipewire-jack's libjack is found first
 LDSO=$ROOT/etc/ld.so.conf.d/00-zynthian-pipewire-jack.conf
 PW_CONF=$ROOT/etc/pipewire/zynthian.conf
@@ -195,7 +198,7 @@ enable() {
 	fi
 	[ -n "$PW_JACK_DIR" ] && [ -e "$PW_JACK_DIR/libjack.so.0" ] || { echo "zynthian_pipewire: no pipewire-jack libjack (/usr/lib/*/pipewire-0.3/jack)" >&2; return 1; }
 	write_config || return 1
-	mkdir -p "${DROPIN%/*}" "${LDSO%/*}"
+	mkdir -p "${DROPIN%/*}" "${A2J_DROPIN%/*}" "${LDSO%/*}"
 	cat >"$DROPIN" <<-EOF
 		# Written by zynthian_pipewire.sh enable: PipeWire in jack2.service's place. zynthian_pipewire.sh disable removes it.
 		[Unit]
@@ -209,6 +212,12 @@ enable() {
 		ExecStart=
 		ExecStart=/usr/bin/pipewire -c zynthian.conf
 	EOF
+	cat >"$A2J_DROPIN" <<-EOF
+		# Written by zynthian_pipewire.sh enable: PipeWire bridges ALSA MIDI itself (Midi-Bridge:), so a2jmidid does not
+		# start while jack2.service runs PipeWire. zynthian_pipewire.sh disable removes it.
+		[Unit]
+		ConditionPathExists=!${DROPIN#"$ROOT"}
+	EOF
 	echo "$PW_JACK_DIR" >"$LDSO"
 	$LDCONFIG
 	$SYSTEMCTL --global mask $USER_UNITS >/dev/null 2>&1
@@ -217,13 +226,13 @@ enable() {
 }
 
 disable() {
-	rm -f "$DROPIN" "$LDSO" "$PW_CONF" "$PW_CONF_D" "$JACK_CONF_D" "$WP_CONF_D"
-	rmdir "${DROPIN%/*}" "${PW_CONF_D%/*}" "${JACK_CONF_D%/*}" "${WP_CONF_D%/*}" 2>/dev/null
+	rm -f "$DROPIN" "$A2J_DROPIN" "$LDSO" "$PW_CONF" "$PW_CONF_D" "$JACK_CONF_D" "$WP_CONF_D"
+	rmdir "${DROPIN%/*}" "${A2J_DROPIN%/*}" "${PW_CONF_D%/*}" "${JACK_CONF_D%/*}" "${WP_CONF_D%/*}" 2>/dev/null
 	rmdir "${PW_CONF%/*}" "${WP_CONF_D%/*/*}" 2>/dev/null
 	$LDCONFIG
 	$SYSTEMCTL --global unmask $USER_UNITS >/dev/null 2>&1
 	$SYSTEMCTL daemon-reload
-	echo "zynthian_pipewire: disabled; restart jack2 and zynthian (systemctl restart jack2 zynthian)"
+	echo "zynthian_pipewire: disabled; restart jack2, a2jmidid and zynthian (systemctl restart jack2 a2jmidid zynthian)"
 }
 
 case "${1:-}" in
