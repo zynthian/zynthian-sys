@@ -48,7 +48,8 @@ cd new
 if [ -s debian/patches/series ]; then
 	: >debian/patches/series.new
 	while read -r p; do
-		[ -n "$p" ] || continue
+		# blank lines and comments ("# Backport: ...") are not patches
+		case "$p" in '' | '#'*) continue ;; esac
 		if patch -p1 --dry-run -s <"debian/patches/$p" >/dev/null 2>&1; then echo "$p" >>debian/patches/series.new
 		else echo "dropped Debian patch $p: it does not apply to $PIPEWIRE_VERSION"; fi
 	done <debian/patches/series
