@@ -57,6 +57,8 @@ ZYNTHIAN_CONFIG_DIR=${ZYNTHIAN_CONFIG_DIR:-/zynthian/config}
 PW_JACK_DIR=${PW_JACK_DIR:-$(ls -d /usr/lib/*/pipewire-0.3/jack 2>/dev/null | head -1)}
 DROPIN=$ROOT/etc/systemd/system/jack2.service.d/zynthian-pipewire.conf
 A2J_DROPIN=$ROOT/etc/systemd/system/a2jmidid.service.d/zynthian-pipewire.conf
+# Zynthian's D-Bus policy for bluetoothd lets it call no client back (PipeWire's A2DP endpoints, a pairing agent)
+BT_POLICY=$ROOT/etc/dbus-1/system.d/zynthian-pipewire-bluetooth.conf
 # sorted before the architecture's own file (aarch64-linux-gnu.conf), so pipewire-jack's libjack is found first
 LDSO=$ROOT/etc/ld.so.conf.d/00-zynthian-pipewire-jack.conf
 PW_CONF=$ROOT/etc/pipewire/zynthian.conf
@@ -233,6 +235,26 @@ enable() {
 		[Unit]
 		ConditionPathExists=!${DROPIN#"$ROOT"}
 	EOF
+	# without it bluetoothd cannot ask WirePlumber for its A2DP endpoints ("RegisterApplication() failed") nor a pairing
+	# agent to confirm ("No agent available"); it lets root's bluetoothd call root's clients back, nothing else
+	mkdir -p "${BT_POLICY%/*}"
+	cat >"$BT_POLICY" <<-EOF
+		<!-- Written by zynthian_pipewire.sh enable: bluetoothd calls PipeWire and a pairing agent back. disable removes it. -->
+		<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
+		 "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+		<busconfig>
+		  <policy user="root">
+		    <allow send_interface="org.bluez.Agent1"/>
+		    <allow send_interface="org.bluez.MediaEndpoint1"/>
+		    <allow send_interface="org.bluez.MediaPlayer1"/>
+		    <allow send_interface="org.bluez.Profile1"/>
+		    <allow send_interface="org.bluez.BatteryProvider1"/>
+		    <allow send_interface="org.freedesktop.DBus.ObjectManager"/>
+		    <allow send_interface="org.freedesktop.DBus.Properties"/>
+		  </policy>
+		</busconfig>
+	EOF
+	$SYSTEMCTL reload dbus
 	echo "$PW_JACK_DIR" >"$LDSO"
 	$LDCONFIG
 	$SYSTEMCTL --global mask $USER_UNITS >/dev/null 2>&1
@@ -241,9 +263,10 @@ enable() {
 }
 
 disable() {
-	rm -f "$DROPIN" "$A2J_DROPIN" "$LDSO" "$PW_CONF" "$PW_CONF_D" "$JACK_CONF_D" "$WP_CONF_D"
+	rm -f "$DROPIN" "$A2J_DROPIN" "$LDSO" "$PW_CONF" "$PW_CONF_D" "$JACK_CONF_D" "$WP_CONF_D" "$BT_POLICY"
 	rmdir "${DROPIN%/*}" "${A2J_DROPIN%/*}" "${PW_CONF_D%/*}" "${JACK_CONF_D%/*}" "${WP_CONF_D%/*}" 2>/dev/null
-	rmdir "${PW_CONF%/*}" "${WP_CONF_D%/*/*}" 2>/dev/null
+	rmdir "${PW_CONF%/*}" "${WP_CONF_D%/*/*}" "${BT_POLICY%/*}" "${BT_POLICY%/*/*}" 2>/dev/null
+	$SYSTEMCTL reload dbus
 	$LDCONFIG
 	$SYSTEMCTL --global unmask $USER_UNITS >/dev/null 2>&1
 	$SYSTEMCTL daemon-reload

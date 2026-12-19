@@ -107,6 +107,16 @@ check "ldconfig and daemon-reload ran" test "$(grep -c -e '^ldconfig$' -e '^syst
 a2j=$root/etc/systemd/system/a2jmidid.service.d/zynthian-pipewire.conf
 check "a2jmidid does not start while jack2.service runs PipeWire" \
 	grep -q '^ConditionPathExists=!/etc/systemd/system/jack2.service.d/zynthian-pipewire.conf$' "$a2j"
+# Zynthian's D-Bus policy for bluetoothd (etc/dbus-1/system.d/bluetooth.conf) lets it call no client back: PipeWire's
+# A2DP endpoints are never registered ("RegisterApplication() failed") and pairing finds no agent
+bt_policy_allows() {
+	local i
+	for i in org.bluez.Agent1 org.bluez.MediaEndpoint1 org.freedesktop.DBus.ObjectManager; do
+		grep -q "send_interface=\"$i\"" "$root/etc/dbus-1/system.d/zynthian-pipewire-bluetooth.conf" || return 1
+	done
+}
+check "bluetoothd may call PipeWire's endpoints and a pairing agent back" bt_policy_allows
+check "and D-Bus reads it" grep -q '^systemctl reload dbus$' "$w/calls"
 check "a login's own PipeWire is masked" grep -q '^systemctl --global mask pipewire.socket pipewire.service wireplumber.service' "$w/calls"
 
 pw=$root/etc/pipewire/zynthian.conf.d/10-zynthian.conf
