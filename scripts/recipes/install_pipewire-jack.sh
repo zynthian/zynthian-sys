@@ -5,8 +5,9 @@
 # closes with linked ports, as mod-host removing a plugin does, can crash. Upstream fixed it in 3aa4cf18f, first
 # released in 1.6.10; Debian trixie and Raspberry Pi OS ship 1.4.2. This takes the archive's pipewire source package's
 # debian/ directory, puts the upstream release PIPEWIRE_VERSION (default 1.6.12, the latest checked) under it, builds
-# and installs the packages that are installed, as version <PIPEWIRE_VERSION>-1+zynthian1. Nothing is done when the
-# installed pipewire-jack is that release or newer and has the fix. Patches of ours still owed to a release live in
+# and installs the packages that are installed and PipeWire's Bluetooth plugin (libspa-0.2-bluetooth, for Bluetooth audio
+# when Zynthian's Bluetooth is on), as version <PIPEWIRE_VERSION>-1+zynthian1. Nothing is done when the installed
+# pipewire-jack is that release or newer, has the fix, and the Bluetooth plugin of the same build is installed. Patches of ours still owed to a release live in
 # scripts/recipes/pipewire-patches/*.patch and are applied only when the source lacks them (none today: the one we
 # had, #5455's, is in every release from 1.6.10).
 #
@@ -21,8 +22,10 @@ PATCH_DIR=$(dirname "$(readlink -f "$0")")/pipewire-patches
 URL=https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/$PIPEWIRE_VERSION/pipewire-$PIPEWIRE_VERSION.tar.gz
 
 installed=$(dpkg-query -W -f '${Version}' pipewire-jack 2>/dev/null || true)
-if [ -n "$installed" ] && "$PIPEWIRE_SH" jack-fix && dpkg --compare-versions "$installed" ge "$PIPEWIRE_VERSION"; then
-	echo "pipewire-jack $installed is $PIPEWIRE_VERSION or newer and has the jack_client_close fix"
+bluetooth=$(dpkg-query -W -f '${Version}' libspa-0.2-bluetooth 2>/dev/null || true)
+if [ -n "$installed" ] && "$PIPEWIRE_SH" jack-fix && dpkg --compare-versions "$installed" ge "$PIPEWIRE_VERSION" &&
+	[ "$bluetooth" = "$installed" ]; then
+	echo "pipewire-jack $installed is $PIPEWIRE_VERSION or newer and has the jack_client_close fix, with its Bluetooth plugin"
 	exit 0
 fi
 
@@ -116,12 +119,13 @@ grep -q -e '--remaining-packages --dpkg-shlibdeps-params=--ignore-missing-info' 
 
 DEB_BUILD_OPTIONS="nocheck nodoc parallel=$(nproc)" dpkg-buildpackage -b -uc -us -d
 
-# the rebuilt packages that are installed, together: they depend on each other at the same version
+# the rebuilt packages that are installed, and the Bluetooth plugin, together: they depend on each other at the same
+# version (apt brings the plugin's codec libraries)
 cd ..
 debs=()
 for deb in ./*.deb; do
 	pkg=$(dpkg-deb -f "$deb" Package)
-	if dpkg-query -W -f '${Status}' "$pkg" 2>/dev/null | grep -q "ok installed"; then
+	if [ "$pkg" = libspa-0.2-bluetooth ] || dpkg-query -W -f '${Status}' "$pkg" 2>/dev/null | grep -q "ok installed"; then
 		debs+=("$deb")
 	fi
 done
@@ -129,5 +133,9 @@ apt-get install -y "${debs[@]}"
 
 "$PIPEWIRE_SH" jack-fix
 echo "pipewire-jack $(dpkg-query -W -f '${Version}' pipewire-jack) has the jack_client_close fix"
+[ "$(dpkg-query -W -f '${Version}' libspa-0.2-bluetooth 2>/dev/null)" = "$(dpkg-query -W -f '${Version}' pipewire-jack)" ] || {
+	echo "PipeWire's Bluetooth plugin (libspa-0.2-bluetooth) was not built: are libbluetooth-dev and libsbc-dev installed?" >&2
+	exit 1
+}
 cd /
 rm -rf "$build_dir"

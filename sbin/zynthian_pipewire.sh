@@ -15,14 +15,19 @@
 # become PipeWire's, rewritten at every start of jack2.service. Every unit that
 # needs jack2.service (zynthian, mod-host, ...) gets PipeWire through it
 # unchanged, and JACK clients get pipewire-jack's libjack through ld.so.conf.d.
-# The ports keep their jack2 names (system:playback_N). a2jmidid does not start:
+# The ports keep their jack2 names (system:playback_N). Bluetooth audio (A2DP,
+# HFP) follows Zynthian's Bluetooth setting (ZYNTHIAN_MIDI_BLE_ENABLED in the MIDI
+# profile, as read at the start of jack2.service): off, WirePlumber loads no
+# Bluetooth monitor; on, it does, and bluetoothd (bluetooth.service, started by
+# zynthian-ui as under jack2) keeps BLE MIDI. a2jmidid does not start:
 # PipeWire bridges ALSA MIDI itself (Midi-Bridge:), and with both, an ALSA port
 # a2jmidid exports has two JACK ports, both wired, so its notes arrive twice.
 #
 # Needs: pipewire, pipewire-jack and wireplumber (Debian packages), pipewire-jack
 # with upstream's jack_client_close fix (PipeWire #5455: since 1.3.81 closing a
 # client frees its ports' memory maps twice; fixed in 1.6.10). An older
-# pipewire-jack is rebuilt with it by scripts/recipes/install_pipewire-jack.sh.
+# pipewire-jack is rebuilt with it by scripts/recipes/install_pipewire-jack.sh,
+# which also installs PipeWire's Bluetooth plugin (libspa-0.2-bluetooth).
 #
 # Copyright (C) 2026 Pau Aliagas <linuxnow@gmail.com>
 #
@@ -107,6 +112,13 @@ card_rates() {
 	done
 }
 
+# Zynthian's Bluetooth setting: 1 when ZYNTHIAN_MIDI_BLE_ENABLED is 1, in the environment or else in the MIDI profile
+bluetooth_enabled() {
+	local profile=${ZYNTHIAN_SCRIPT_MIDI_PROFILE:-$ZYNTHIAN_CONFIG_DIR/midi-profiles/default.sh} ble=${ZYNTHIAN_MIDI_BLE_ENABLED:-}
+	[ -n "$ble" ] || ble=$(sed -n 's/^export ZYNTHIAN_MIDI_BLE_ENABLED="\{0,1\}\([0-9]*\)"\{0,1\}.*/\1/p' "$profile" 2>/dev/null | tail -n 1)
+	[ "$ble" = 1 ]
+}
+
 write_config() {
 	if [ -z "$JACKD_OPTIONS" ] && [ -f "$ZYNTHIAN_CONFIG_DIR/zynthian_envars.sh" ]; then
 		# shellcheck source=/dev/null
@@ -148,6 +160,10 @@ write_config() {
 		    jack.default-as-system = true
 		}
 	EOF
+	# Bluetooth off: no Bluetooth monitor. On: a system WirePlumber has no login seat (with seat monitoring bluez5 never
+	# creates a device), and BLE MIDI stays bluetoothd's own (through ALSA, then Midi-Bridge), not a second one
+	local bluetooth="hardware.bluetooth = disabled"
+	bluetooth_enabled && bluetooth="monitor.bluez.seat-monitoring = disabled, monitor.bluez-midi = disabled"
 	# only jackd's device, all channels (pro-audio), jackd's period and periods, never suspended
 	cat >"$WP_CONF_D" <<-EOF
 		# Written by zynthian_pipewire.sh from JACKD_OPTIONS ($JACKD_OPTIONS)
@@ -160,11 +176,10 @@ write_config() {
 		                                 session.suspend-timeout-seconds = 0, node.pause-on-idle = false } } }
 		]
 		monitor.alsa.properties = { alsa.reserve = false }
-		monitor.bluez.enabled = false
 		# no device reservation: on the system bus WirePlumber cannot own org.freedesktop.ReserveDevice1.AudioN, and then
-		# never creates the card (WirePlumber 0.5 reads this feature, not alsa.reserve)
+		# never creates the card (WirePlumber 0.5 reads this feature, not alsa.reserve); Bluetooth as Zynthian's setting
 		wireplumber.profiles = { main = { monitor.libcamera = disabled, monitor.v4l2 = disabled,
-		                                 monitor.alsa.reserve-device = disabled } }
+		                                 monitor.alsa.reserve-device = disabled, $bluetooth } }
 	EOF
 	[ -n "$card" ] || echo "zynthian_pipewire: no ALSA card '$DEVICE' (JACKD_OPTIONS): PipeWire runs without a device" >&2
 }

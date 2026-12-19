@@ -40,7 +40,11 @@ cat >"$bin/dpkg-query" <<'STUB'
 #!/bin/sh
 case "$3" in
 *Status*) [ -n "$NOT_INSTALLED" ] && [ "$4" = "$NOT_INSTALLED" ] && exit 1; echo "install ok installed" ;;
-*Version*) printf '%s' "${PW_JACK_VERSION:-1.4.2-1+rpt5+zynthian1}" ;;
+*Version*)
+	case "$4" in
+	libspa-0.2-bluetooth) [ -n "$SPA_BT_VERSION" ] || exit 1; printf '%s' "$SPA_BT_VERSION" ;;
+	*) printf '%s' "${PW_JACK_VERSION:-1.4.2-1+rpt5+zynthian1}" ;;
+	esac ;;
 esac
 STUB
 cat >"$bin/dpkg" <<'STUB'
@@ -118,6 +122,21 @@ check "jackd's -p and -n are the ALSA period and periods" grep -q 'api.alsa.peri
 # WirePlumber on the system bus cannot own org.freedesktop.ReserveDevice1.AudioN: with reservation on, the card never appears
 check "no device reservation (WirePlumber 0.5 reads the profile feature)" grep -q 'monitor.alsa.reserve-device = disabled' "$wp"
 
+# Bluetooth audio follows Zynthian's Bluetooth setting (ZYNTHIAN_MIDI_BLE_ENABLED in the MIDI profile), off by default
+check "Bluetooth off by default: WirePlumber loads no Bluetooth monitor" grep -q 'hardware.bluetooth = disabled' "$wp"
+mkdir -p "$w/config/midi-profiles"
+printf '#!/bin/bash\nexport ZYNTHIAN_MIDI_SYS_ENABLED="1"\nexport ZYNTHIAN_MIDI_BLE_ENABLED="1"\n' >"$w/config/midi-profiles/default.sh"
+quiet run config
+check "Bluetooth on in the MIDI profile: the Bluetooth monitor is loaded" not grep -q 'hardware.bluetooth = disabled' "$wp"
+# a root WirePlumber has no login seat: with seat monitoring on, bluez5 never creates a device
+check "Bluetooth on: no seat monitoring (a system WirePlumber has no seat)" grep -q 'monitor.bluez.seat-monitoring = disabled' "$wp"
+# bluetoothd's own MIDI plugin carries Zynthian's BLE MIDI (through ALSA, then Midi-Bridge); WirePlumber's would be a second
+check "Bluetooth on: BLE MIDI stays bluetoothd's (no WirePlumber BLE MIDI)" grep -q 'monitor.bluez-midi = disabled' "$wp"
+sed -i 's/BLE_ENABLED="1"/BLE_ENABLED="0"/' "$w/config/midi-profiles/default.sh"
+quiet run config
+check "Bluetooth off in the MIDI profile: the monitor is off again" grep -q 'hardware.bluetooth = disabled' "$wp"
+rm -r "$w/config"
+
 # jackd refuses a rate the card lacks; PipeWire would report it and run the card at another (#86)
 written=$(cat "$pw" "$wp")
 CARD_RATES="[5512 48000]" run config 2>"$w/err"
@@ -142,6 +161,22 @@ check "then the server is jack2 again" test "$(run status)" = jack2
 after=$(tree)
 check "disable gives the tree back exactly" test "$after" = "$before"
 check "a login's own PipeWire is unmasked" grep -q '^systemctl --global unmask pipewire.socket' "$w/calls"
+
+# the recipe builds PipeWire's Bluetooth plugin (libspa-0.2-bluetooth) too: a pipewire-jack already at the release is not
+# enough to skip the build while the plugin of that release is missing
+recipe() {
+	PATH=$bin:$PATH ZYNTHIAN_SYS_DIR=$HERE/.. ZYNTHIAN_PIPEWIRE_ROOT=$root PW_JACK_VERSION=1.6.12-1+zynthian1 \
+		"$HERE/../scripts/recipes/install_pipewire-jack.sh" 2>&1
+}
+printf '#!/bin/sh\nexit 1\n' >"$bin/apt-get"
+printf '#!/bin/sh\n' >"$bin/apt-cache"
+chmod +x "$bin/apt-get" "$bin/apt-cache"
+check "recipe: pipewire-jack 1.6.12 with its Bluetooth plugin: nothing to build" \
+	eval 'SPA_BT_VERSION=1.6.12-1+zynthian1 recipe | grep -q "is 1.6.12 or newer"'
+check "recipe: pipewire-jack 1.6.12 without its Bluetooth plugin: it builds" \
+	eval 'recipe | grep -q "No source for pipewire"'
+check "recipe: a Bluetooth plugin of another release: it builds" \
+	eval 'SPA_BT_VERSION=1.4.2-1+rpt5 recipe | grep -q "No source for pipewire"'
 
 echo
 [ $fails -eq 0 ] && echo "pipewire-option-check: all ok" || echo "pipewire-option-check: $fails failed"
