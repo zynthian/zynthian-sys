@@ -127,9 +127,11 @@ fi
 
 # The generators plugin-hostd runs for a plugin no description holds (omx-modgui-sync and the others, --only
 # <bundle>) write where every other sync on this image does: the generated bundles' folder, not /usr/local/lib/lv2,
-# their default, which plugin-qualify-sync.path watches (#76)
-MODGUI_DIR=${MODGUI_DIR:-$("$(dirname "$(readlink -f "$0")")/omx-modgui-look.sh" --dir)}
-[ -n "$MODGUI_DIR" ] && export MODGUI_DIR
+# their default, which plugin-qualify-sync.path watches (#76). That folder is omx-modgui-look.sh's, on an image
+# whose zynthian-sys has it; without it (zynthian's tree) the generators keep their default.
+modgui_look=$(dirname "$(readlink -f "$0")")/omx-modgui-look.sh
+[ -n "${MODGUI_DIR:-}" ] || [ ! -x "$modgui_look" ] || MODGUI_DIR=$("$modgui_look" --dir)
+[ -n "${MODGUI_DIR:-}" ] && export MODGUI_DIR
 # Pianoteq's LV2 is left out of LV2_PATH (install_pianoteq_binary.sh), so that jalv offers only the native
 # Pianoteq engine. A plugin-hostd chain can run it, so the daemon alone is given the directory of the bundle the
 # installed Pianoteq ships (the recipe unpacks one binary directory, the machine's).

@@ -117,19 +117,36 @@ check "the script names no place but plugin-hostd-protocol's plugin-hostd.json" 
 	sh -c "! grep -q -e PHD_PROTOCOL_PLACES -e 'plugin-hostd/protocol.json' '$START' && grep -q '/usr/share/plugin-hostd-protocol/plugin-hostd.json' '$START'"
 
 echo "-- plugin-hostd-start.sh, as the UI engine runs it"
-pid=$(FAKE_LINE="fake-hostd is up" env_run "$START" 59557 2>/dev/null); rc=$?
+pid=$(FAKE_LINE="fake-hostd is up" env_run env -u MODGUI_DIR "$START" 59557 2>"$work/start.err"); rc=$?
 check "it exits 0 once the declared line is printed" test $rc = 0
 check "and prints the PID of the daemon it started" alive "$pid"
 check "without a feedback port the daemon has none" \
 	grep -qxF -- "-n -p 59557 -c $work/config/plugin-hostd.conf" "$work/args"
 check "its output is in a log of its own port" grep -qxF "fake-hostd is up" "$work/run/plugin-hostd-59557.log"
-check "the daemon, and so the generators it runs, has MODGUI_DIR: the generated bundles' folder ($("$SBIN/omx-modgui-look.sh" --dir))" \
-	test "$(cat "$work/args.modgui-dir")" = "$(env -u MODGUI_DIR "$SBIN/omx-modgui-look.sh" --dir)"
+check "with no omx-modgui-look.sh beside it (this tree has none) the daemon gets no MODGUI_DIR: the generators keep their default" \
+	test -z "$(cat "$work/args.modgui-dir")"
+check "and the start names no missing file" sh -c "! grep -q 'No such file' '$work/start.err'"
 out=$(FAKE_LINE="fake-hostd is up" env_run "$START" 59557 2>&1 >"$work/again"); rc=$?
 check "a daemon already on the port is success" test $rc = 0
 check "and no second one is started" test "$(wc -l <"$work/args")" = 1
 check "nor a PID printed for it: it is not the caller's" test ! -s "$work/again"
 check "and it says so" grep -q "already running on port 59557" <<<"$out"
+cleanup
+
+echo "-- the generated bundles' folder, from omx-modgui-look.sh when the image has it"
+mkdir -p "$work/sbin"
+cp "$START" "$work/sbin/plugin-hostd-start.sh"
+cat >"$work/sbin/omx-modgui-look.sh" <<LOOK
+#!/bin/sh
+[ "\$1" = --dir ] && echo "$work/generated-lv2"
+LOOK
+chmod +x "$work/sbin/omx-modgui-look.sh"
+FAKE_LINE="fake-hostd is up" env_run env -u MODGUI_DIR "$work/sbin/plugin-hostd-start.sh" 59557 >/dev/null 2>&1
+check "with an omx-modgui-look.sh beside it (an OpenMixer image) the daemon has MODGUI_DIR: the folder it answers to --dir" \
+	test "$(cat "$work/args.modgui-dir")" = "$work/generated-lv2"
+cleanup
+FAKE_LINE="fake-hostd is up" env_run env MODGUI_DIR="$work/given" "$work/sbin/plugin-hostd-start.sh" 59557 >/dev/null 2>&1
+check "and a MODGUI_DIR the caller gives is kept" test "$(cat "$work/args.modgui-dir")" = "$work/given"
 cleanup
 
 echo "-- Pianoteq's LV2: given to the daemon only"
