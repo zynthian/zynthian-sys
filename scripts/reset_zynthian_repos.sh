@@ -48,18 +48,21 @@ export ZYNTHIAN_SYS_BRANCH=$1
 #export git_options="--shallow-since='2 years'"
 export git_options="--filter=blob:none"
 
-cd "$ZYNTHIAN_DIR"
+# The repositories are deleted from here: never run it somewhere else
+cd "$ZYNTHIAN_DIR" || exit 1
 
-# Force resetting all repositories
+repo_names=("zynthian-sys" "zyncoder" "zynthian-ui" "zynthian-webconf" "zynthian-data" "zynthian-help" "zynthian-packages")
+
+# Force resetting all repositories, or one of them (only a zynthian repository name)
 if [[ "$2" == "ALL" ]]; then
-	rm -rf "zynthian-sys"
-	rm -rf "zyncoder"
-	rm -rf "zynthian-ui"
-	rm -rf "zynthian-webconf"
-	rm -rf "zynthian-data"
-	rm -rf "zynthian-help"
-	rm -rf "zynthian-packages"
-elif [[ -d "$2" ]]; then
+	for name in "${repo_names[@]}"; do
+		rm -rf "$name"
+	done
+elif [[ -n "$2" ]]; then
+	if [[ " ${repo_names[*]} " != *" $2 "* ]]; then
+		echo "ERROR: '$2' is not a zynthian repository (${repo_names[*]} or ALL)."
+		exit 1
+	fi
 	rm -rf "$2"
 fi
 
