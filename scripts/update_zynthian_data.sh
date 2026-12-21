@@ -363,21 +363,11 @@ if [ -d "$ZYNTHIAN_PLUGINS_DIR/lv2/dexed.lv2" ]; then
 fi
 sed -i -- 's/a pset\:bank/a pset\:Bank/g' $ZYNTHIAN_PLUGINS_DIR/lv2-presets/*/*.ttl
 
-# Link system installed SF2 fonts
-ln -s "/usr/share/sounds/sf2/FluidR3_GM.sf2" "$ZYNTHIAN_DATA_DIR/soundfonts/sf2" 2>/dev/null || true
-ln -s "/usr/share/sounds/sf2/FluidR3_GS.sf2" "$ZYNTHIAN_DATA_DIR/soundfonts/sf2" 2>/dev/null || true
-ln -s "/usr/share/sounds/sf2/TimGM6mb.sf2" "$ZYNTHIAN_DATA_DIR/soundfonts/sf2" 2>/dev/null || true
+# SF2 collection: category folders, soundfonts from FluidPlug & AVL drums plugins, system GM soundfonts
+"$ZYNTHIAN_SYS_DIR/scripts/migrate_sf2_collection.sh"
 
-# Link FluidPlug SF2s for using normally with FluidSynth
-cd $ZYNTHIAN_PLUGINS_DIR/lv2
-for d in AirFont320* AVL_Drumkits_Perc* Black_Pearl* Fluid* Red_Zeppelin*; do
-	name=${d%.*}
-	dest=$ZYNTHIAN_DATA_DIR/soundfonts/sf2/$name.sf2
-	if [[ ( ! -L "$dest") && ( $name != "FluidGM" ) ]]; then
-		echo "Linking $name.sf2 ..."
-		ln -s "$ZYNTHIAN_PLUGINS_DIR/lv2/$d/FluidPlug.sf2" "$dest"
-	fi
-done
+# Hydrogen drumkits: category folders
+"$ZYNTHIAN_SYS_DIR/scripts/migrate_hydrogen_kits.sh"
 
 # Create and link emulator ROM directories
 roms_dir="$ZYNTHIAN_SW_DIR/filebrowser/root/roms"

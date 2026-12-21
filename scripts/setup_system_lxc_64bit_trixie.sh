@@ -438,7 +438,8 @@ apt-get -y install fluidsynth libfluidsynth-dev fluid-soundfont-gm fluid-soundfo
 #systemctl stop --user fluidsynth.service
 #systemctl mask --user fluidsynth.service
 # Create SF2 soft links
-ln -s /usr/share/sounds/sf2/*.sf2 $ZYNTHIAN_DATA_DIR/soundfonts/sf2
+# System GM soundfonts are linked by migrate_sf2_collection.sh (called from update_zynthian_data.sh)
+"$ZYNTHIAN_SYS_DIR/scripts/migrate_sf2_collection.sh"
 
 # Install Squishbox SF2 soundfonts
 #$ZYNTHIAN_RECIPE_DIR/install_squishbox_sf2.sh

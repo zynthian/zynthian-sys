@@ -298,6 +298,19 @@ except:
     pass
 os.mkdir(presets_lv2_dpath)
 
+def find_drumkits(root_dpath):
+    """Find hydrogen drumkit dirs in a root dir: <root>/<kit> or <root>/<category>/<kit>"""
+    res = []
+    for dpath in sorted(glob.iglob(os.path.join(glob.escape(root_dpath), "*"))):
+        if os.path.isfile(f"{dpath}/drumkit.xml"):
+            res.append(dpath)
+        elif os.path.isdir(dpath):
+            for subdpath in sorted(glob.iglob(os.path.join(glob.escape(dpath), "*"))):
+                if os.path.isfile(f"{subdpath}/drumkit.xml"):
+                    res.append(subdpath)
+    return res
+
+
 # Manifest TTL file
 manifest_ttl = header_ttl
 # Create banks
@@ -305,7 +318,7 @@ manifest_ttl += create_lv2_bank("User")
 manifest_ttl += create_lv2_bank("System")
 
 # Run for every hydrogen drumkit bundle
-for dpath in sorted(glob.iglob(os.path.join(drumkit_dir_local, "*"))):
+for dpath in find_drumkits(drumkit_dir_local):
         if os.path.exists(f"{dpath}/drumkit.xml"):
                 preset_name = os.path.basename(dpath)
                 manifest_ttl += create_lv2_preset(preset_name, 0)
@@ -313,7 +326,7 @@ for dpath in sorted(glob.iglob(os.path.join(drumkit_dir_local, "*"))):
                         ttl = header_ttl
                         ttl += create_lv2_preset_full(preset_name, dpath)
                         fn.write(ttl)
-for dpath in sorted(glob.iglob(os.path.join(drumkit_dir, "*"))):
+for dpath in find_drumkits(drumkit_dir):
         if os.path.exists(f"{dpath}/drumkit.xml"):
                 preset_name = os.path.basename(dpath)
                 manifest_ttl += create_lv2_preset(preset_name, 1)

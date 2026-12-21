@@ -216,6 +216,19 @@ def create_lv2_preset_full(drumkit_dpath):
     ].\n"""]
 
 
+def find_drumkits(root_dpath):
+    """Find hydrogen drumkit dirs in a root dir: <root>/<kit> or <root>/<category>/<kit>"""
+    res = []
+    for dpath in sorted(glob.iglob(os.path.join(glob.escape(root_dpath), "*"))):
+        if os.path.isfile(f"{dpath}/drumkit.xml"):
+            res.append(dpath)
+        elif os.path.isdir(dpath):
+            for subdpath in sorted(glob.iglob(os.path.join(glob.escape(dpath), "*"))):
+                if os.path.isfile(f"{subdpath}/drumkit.xml"):
+                    res.append(subdpath)
+    return res
+
+
 def get_bank_num(preset_name):
     preset_lower = preset_name.lower()
     if "TR909" in preset_lower or "808" in preset_lower or "TR606" in preset_lower:
@@ -274,11 +287,11 @@ manifest_ttl += create_lv2_bank("Other")
 print(f"Generating Fabla LV2 presets from Hydrogen Drumkits...")
 
 # Run for each hydrogen drumkit bundle in local dirs
-for dpath in sorted(glob.iglob(os.path.join(drumkit_dir_local, "*"))):
+for dpath in find_drumkits(drumkit_dir_local):
     manifest_ttl += generate_preset_from_drumkit(dpath)
 
 # Run for each hydrogen drumkit bundle in system dirs
-for dpath in sorted(glob.iglob(os.path.join(drumkit_dir, "*"))):
+for dpath in find_drumkits(drumkit_dir):
     manifest_ttl += generate_preset_from_drumkit(dpath)
 
 # Write manifest.ttl

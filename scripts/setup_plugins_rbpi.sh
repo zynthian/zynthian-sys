@@ -63,7 +63,8 @@ wolf-shaper wolf-spectrum wolpertinger-lv2 zam-plugins zlfo
 #------------------------------------------------
 
 #$ZYNTHIAN_RECIPE_DIR/install_fluidsynth.sh
-$ZYNTHIAN_RECIPE_DIR/install_fluidplug.sh
+# FluidPlug soundfonts are in the "Zynthian Factory SF2s" package
+#$ZYNTHIAN_RECIPE_DIR/install_fluidplug.sh
 $ZYNTHIAN_RECIPE_DIR/install_samplv1_lv2.sh
 #$ZYNTHIAN_RECIPE_DIR/install_mod-setbfree.sh
 #$ZYNTHIAN_RECIPE_DIR/install_zynaddsubfx.sh
@@ -118,7 +119,8 @@ $ZYNTHIAN_RECIPE_DIR/install_mod-cabsim-IR-loader.sh
 $ZYNTHIAN_RECIPE_DIR/install_bolliedelay.sh
 $ZYNTHIAN_RECIPE_DIR/install_talentedhack.sh
 #$ZYNTHIAN_RECIPE_DIR/install_mimi.sh
-$ZYNTHIAN_RECIPE_DIR/install_avldrums.sh
+# AVL drumkits soundfonts are in the "Zynthian Factory SF2s" package
+#$ZYNTHIAN_RECIPE_DIR/install_avldrums.sh
 
 # Faust LV2 plugins =>
 # Fallan algunos al construir, pero el Granulator funciona!!
