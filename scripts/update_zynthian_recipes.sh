@@ -296,10 +296,10 @@ if apply_patch "20261001.1"; then
 fi
 
 # Update OB-Xf (LV2)
-if apply_patch "20261002.1"; then
-	$ZYNTHIAN_RECIPE_DIR/install_OB-Xf_prebuilt.sh
-	regenerate_lv2_presets.sh "urn:org.surge-synth-team.OB-Xf"
-fi
+#if apply_patch "20261002.1"; then
+#	$ZYNTHIAN_RECIPE_DIR/install_OB-Xf_prebuilt.sh
+#	regenerate_lv2_presets.sh "urn:org.surge-synth-team.OB-Xf"
+#fi
 
 # Install the guitaramp-suite family of plugins (LV2)
 if apply_patch "20261014.1"; then
@@ -395,6 +395,11 @@ if apply_patch "20261217.1"; then
 	apt-get -y remove firmware-intel-misc firmware-intel-graphics firmware-nvidia-graphics
 fi
 
+# Update OB-Xf (LV2)
+if apply_patch "20261221.1"; then
+	$ZYNTHIAN_RECIPE_DIR/install_OB-Xf_prebuilt.sh
+	regenerate_lv2_presets.sh "urn:org.surge-synth-team.OB-Xf"
+fi
 
 # -----------------------------------------------------------------------------
 # Template Patches
